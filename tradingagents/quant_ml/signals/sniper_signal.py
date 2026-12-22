@@ -64,8 +64,8 @@ def compute_sniper_signal(ticker: str, as_of_date: Optional[str] = None) -> dict
         as_of_date = pd.Timestamp.today().strftime("%Y-%m-%d")
 
     # EMA params from ema_cache; DT thresholds from sniper_cache
-    ema = get_ema_params(t) or {}
-    dt  = get_sniper_params(t) or {}
+    ema = get_ema_params(t, as_of=as_of_date) or {}
+    dt  = get_sniper_params(t, as_of=as_of_date) or {}
 
     ema_f  = int(ema.get("optimal_fast",  9))
     ema_s  = int(ema.get("optimal_slow",  21))

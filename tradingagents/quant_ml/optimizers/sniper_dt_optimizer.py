@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import os
 import warnings
-from datetime import datetime, timedelta
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -25,7 +24,6 @@ from xgboost import XGBClassifier
 from tradingagents.dataflows.ema_cache import get_ema_params
 from tradingagents.dataflows.macd_cache import get_macd_params
 from tradingagents.dataflows.rsi_cache import get_rsi_params
-from tradingagents.dataflows.sniper_cache import get_sniper_params
 from tradingagents.quant_ml.indicators.stockstats_utils import yf_retry
 from tradingagents.quant_ml.indicators.vol_regime import compute_vol_regime_ratio
 from tradingagents.quant_ml.optimizers.macd_optimizer_algo import _calc_macd
@@ -48,8 +46,6 @@ WARMUP_BARS = 210
 MIN_USABLE_BARS = 500   # absolute floor; 1400+ is preferred but new tickers are auto-scaled
 MIN_IS_DAYS = 252       # 1 year minimum training window
 MIN_OOS_DAYS = 30       # 6 weeks minimum holdout
-MIN_LABEL_HORIZON = 10  # 2 weeks minimum trade horizon
-CACHE_TTL_DAYS = 7
 MODEL_B_TRAIN_BARS = 1000
 THRESHOLD_GRID = [0.50, 0.55, 0.60, 0.65]
 
@@ -92,19 +88,6 @@ ML_COLS = [
 ]
 
 
-def _cache_is_fresh(cached: dict | None) -> bool:
-    if not cached or not cached.get("optimized_at"):
-        return False
-    try:
-        ts = str(cached["optimized_at"])
-        try:
-            dt = datetime.fromisoformat(ts)
-        except ValueError:
-            dt = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
-        return datetime.utcnow() - dt < timedelta(days=CACHE_TTL_DAYS)
-    except Exception:
-        return False
-
 
 def _build_ml_features(raw: pd.DataFrame, symbol: str = "") -> pd.DataFrame:
     """Feature matrix with all 20 ML_COLS.
@@ -118,7 +101,10 @@ def _build_ml_features(raw: pd.DataFrame, symbol: str = "") -> pd.DataFrame:
       bear_score       — continuous 0-10 sniper bear confluence score
     """
     base = build_sniper_base_indicators(raw)
-    ema = get_ema_params(symbol) if symbol else None
+    # Freeze before the first feature bar. A later optimization cannot be
+    # applied retroactively to the entire training and validation series.
+    cutoff = pd.Timestamp(raw["Date"].iloc[0]).date().isoformat() if symbol else None
+    ema = get_ema_params(symbol, as_of=cutoff) if symbol else None
     ema_fast  = int(ema["optimal_fast"])  if ema and ema.get("optimal_fast")  else 9
     ema_slow  = int(ema["optimal_slow"])  if ema and ema.get("optimal_slow")  else 21
     ema_trend = int(ema["optimal_trend"]) if ema and ema.get("optimal_trend") else 55
@@ -175,7 +161,7 @@ def _build_ml_features(raw: pd.DataFrame, symbol: str = "") -> pd.DataFrame:
     rsi_period = 14  # fallback
     if symbol:
         try:
-            cached_rsi = get_rsi_params(symbol)
+            cached_rsi = get_rsi_params(symbol, as_of=cutoff)
             if cached_rsi and cached_rsi.get("optimal_period"):
                 rsi_period = int(cached_rsi["optimal_period"])
         except Exception:
@@ -190,7 +176,7 @@ def _build_ml_features(raw: pd.DataFrame, symbol: str = "") -> pd.DataFrame:
     macd_fast, macd_slow, macd_sig = 12, 26, 9  # fallback
     if symbol:
         try:
-            cached_macd = get_macd_params(symbol)
+            cached_macd = get_macd_params(symbol, as_of=cutoff)
             if cached_macd and cached_macd.get("optimal_fast"):
                 macd_fast = int(cached_macd["optimal_fast"])
                 macd_slow = int(cached_macd["optimal_slow"])
@@ -252,13 +238,16 @@ def _run_wfo(
     bull_score: pd.Series,
     is_days: int,
     oos_days: int,
+    label_horizon: int = 20,
 ) -> dict:
     X = feat_df[ML_COLS].to_numpy(dtype=float)
     y = labels.to_numpy(dtype=float)
     grade_ok_full = (bull_score.astype(float) >= 5.0).to_numpy()
     n = len(X)
 
-    b_end = min(MODEL_B_TRAIN_BARS, max(n - is_days - oos_days, is_days))
+    if min(is_days, oos_days, label_horizon) < 1 or n < is_days + label_horizon + oos_days:
+        raise ValueError("Insufficient data for a purged fold")
+    b_end = min(MODEL_B_TRAIN_BARS, is_days)
     X_b_train, y_b_train = X[:b_end], y[:b_end]
     scaler_b = StandardScaler()
     X_b_scaled = scaler_b.fit_transform(X_b_train)
@@ -273,13 +262,16 @@ def _run_wfo(
     slides: list[dict] = []
 
     close = feat_df["Close"].astype(float).to_numpy()
-    returns = np.concatenate([[0.0], np.diff(close) / np.clip(close[:-1], 1e-12, None)])
+    # One-bar forward return, never the price move already in the features.
+    returns = (feat_df["_forward"].to_numpy(dtype=float) if "_forward" in feat_df
+               else np.append(np.diff(close) / close[:-1], np.nan))
 
     slide_idx = 0
     start = 0
-    while start + is_days + oos_days <= n:
+    while start + is_days + label_horizon + oos_days <= n:
         is_start, is_end = start, start + is_days
-        oos_start, oos_end = is_end, min(is_end + oos_days, n)
+        oos_start = is_end + label_horizon
+        oos_end = oos_start + oos_days
 
         X_tr, y_tr = X[is_start:is_end], y[is_start:is_end]
         X_te, y_te = X[oos_start:oos_end], y[oos_start:oos_end]
@@ -334,7 +326,7 @@ def _scale_windows(
     oos_days: int,
     label_horizon: int,
 ) -> tuple[int, int, int, bool]:
-    """Proportionally shrink IS/OOS/horizon when a ticker has limited history.
+    """Proportionally shrink IS/OOS, preserving the actual label horizon, when a ticker has limited history.
 
     Returns (is_days, oos_days, label_horizon, data_limited).
     data_limited=True signals that defaults were overridden due to short history.
@@ -343,9 +335,7 @@ def _scale_windows(
     if headroom >= is_days + oos_days:
         return is_days, oos_days, label_horizon, False
 
-    # Scale horizon first (smallest component)
-    horizon = max(MIN_LABEL_HORIZON, min(label_horizon, n_usable // 20))
-    headroom = n_usable - horizon
+    horizon = label_horizon
     # Give ~83% to IS, ~17% to OOS; enforce per-component minimums
     oos = max(MIN_OOS_DAYS, min(oos_days, headroom // 6))
     is_ = max(MIN_IS_DAYS, min(is_days, headroom - oos))
@@ -364,6 +354,8 @@ def run_sniper_dt_optimizer(
     force_reoptimize: bool = False,
     **_kwargs,
 ) -> dict:
+    if label_horizon < 1:
+        raise ValueError("label_horizon must be positive")
     log.info("[sniper_dt] WFO for %s @ %s", symbol, curr_date)
 
     is_days = max(int(is_days), MIN_IS_DAYS)
@@ -401,6 +393,7 @@ def run_sniper_dt_optimizer(
         sl_mult=float(sl_mult),
     )
 
+    feat_full["_forward"] = feat_full["Close"].pct_change(fill_method=None).shift(-1)
     mask = labels_full.notna() & feat_full[ML_COLS].notna().all(axis=1)
     feat_df = feat_full[mask].copy()
     labels = labels_full[mask].astype(int)
@@ -424,56 +417,36 @@ def run_sniper_dt_optimizer(
             f"Ticker needs at least {MIN_USABLE_BARS + WARMUP_BARS} raw trading days."
         )
 
-    cached = None if force_reoptimize else get_sniper_params(symbol)
-    reuse = _cache_is_fresh(cached) and cached is not None
-
-    slides_out: list = []
-    if reuse:
-        log.info("[sniper_dt] cache hit for %s", symbol)
-        wfo = None
-    else:
-        wfo = _run_wfo(feat_df, labels, bull_score, is_days=is_days, oos_days=oos_days)
-
-    avg_oos_acc = 0.0
-    if wfo is not None and len(wfo["oos_preds_a"]):
-        pa, pb = wfo["oos_preds_a"], wfo["oos_preds_b"]
-        yv = wfo["oos_labels"]
-        rv = wfo["oos_returns"]
-        gv = wfo["oos_grade"]
-        best_sh, best_ta, best_tb = -1e9, 0.55, 0.55
-        best_hr = 0.0
-        for ta in THRESHOLD_GRID:
-            for tb in THRESHOLD_GRID:
-                sh, hr, _ = _oos_dual(pa, pb, ta, tb, yv, rv, gv)
-                if sh > best_sh:
-                    best_sh, best_ta, best_tb, best_hr = sh, ta, tb, hr
-        threshold_a, threshold_b = best_ta, best_tb
-        oos_sharpe = float(best_sh)
-        oos_hit_rate = float(best_hr)
-        oos_trade_count = int(
-            ((pa > threshold_a) & (pb > threshold_b) & gv).sum()
-        )
-        # Conditional agreement: of all bars where at least one model fires,
-        # what fraction do both fire?  Unconditional mean is near-zero because
-        # signals are rare by design and rewards false LOWs.
-        a_fires = pa > threshold_a
-        b_fires = pb > threshold_b
-        either = a_fires | b_fires
-        agreement_rate = float((a_fires & b_fires)[either].mean()) if either.any() else 0.0
-        avg_oos_acc = float(np.mean([s["oos_acc"] for s in wfo["slides"]])) if wfo["slides"] else 0.0
-        n_slides = len(wfo["slides"])
-        slides_out = wfo["slides"]
-    else:
-        threshold_a = float(cached["threshold_a"]) if cached and cached.get("threshold_a") is not None else 0.55
-        threshold_b = float(cached["threshold_b"]) if cached and cached.get("threshold_b") is not None else 0.55
-        oos_sharpe = float(cached["dt_oos_sharpe"]) if cached and cached.get("dt_oos_sharpe") is not None else 0.0
-        oos_hit_rate = float(cached["dt_oos_hit_rate"]) if cached and cached.get("dt_oos_hit_rate") is not None else 0.0
-        oos_trade_count = 0
-        agreement_rate = 0.55
-        avg_oos_acc = 0.0
-        n_slides = 0
-        slides_out = []
-
+    # Threshold-only legacy rows cannot identify a matching training run.
+    wfo = _run_wfo(feat_df, labels, bull_score, is_days=is_days, oos_days=oos_days,
+                   label_horizon=label_horizon)
+    pa, pb = wfo["oos_preds_a"], wfo["oos_preds_b"]
+    yv = wfo["oos_labels"]
+    rv = wfo["oos_returns"]
+    gv = wfo["oos_grade"]
+    best_sh, best_ta, best_tb = -1e9, 0.55, 0.55
+    best_hr = 0.0
+    for ta in THRESHOLD_GRID:
+        for tb in THRESHOLD_GRID:
+            sh, hr, _ = _oos_dual(pa, pb, ta, tb, yv, rv, gv)
+            if sh > best_sh:
+                best_sh, best_ta, best_tb, best_hr = sh, ta, tb, hr
+    threshold_a, threshold_b = best_ta, best_tb
+    oos_sharpe = float(best_sh)
+    oos_hit_rate = float(best_hr)
+    oos_trade_count = int(
+        ((pa > threshold_a) & (pb > threshold_b) & gv).sum()
+    )
+    # Conditional agreement: of all bars where at least one model fires,
+    # what fraction do both fire?  Unconditional mean is near-zero because
+    # signals are rare by design and rewards false LOWs.
+    a_fires = pa > threshold_a
+    b_fires = pb > threshold_b
+    either = a_fires | b_fires
+    agreement_rate = float((a_fires & b_fires)[either].mean()) if either.any() else 0.0
+    avg_oos_acc = float(np.mean([s["oos_acc"] for s in wfo["slides"]])) if wfo["slides"] else 0.0
+    n_slides = len(wfo["slides"])
+    slides_out = wfo["slides"]
     confidence = _confidence_tier(oos_sharpe, agreement_rate)
 
     X_all = feat_df[ML_COLS].to_numpy(dtype=float)
@@ -486,17 +459,12 @@ def run_sniper_dt_optimizer(
     model_final_a = _make_model(_spw(y_tail))
     model_final_a.fit(X_tail_scaled, y_tail)
 
-    if wfo is not None:
-        model_final_b = wfo["model_b"]
-        scaler_final_b = wfo["scaler_b"]
-    else:
-        b_end = min(MODEL_B_TRAIN_BARS, max(len(X_all) - is_days, is_days))
-        scaler_final_b = StandardScaler()
-        X_b_scaled = scaler_final_b.fit_transform(X_all[:b_end])
-        model_final_b = _make_model(_spw(y_all[:b_end]))
-        model_final_b.fit(X_b_scaled, y_all[:b_end])
+    model_final_b = wfo["model_b"]
+    scaler_final_b = wfo["scaler_b"]
 
-    today_row = feat_df.iloc[[-1]]
+    today_row = feat_full.iloc[[-1]]
+    if not np.isfinite(today_row[ML_COLS].to_numpy(dtype=float)).all():
+        raise ValueError("Incomplete features on latest bar")
     X_today = today_row[ML_COLS].to_numpy(dtype=float)
     prob_a = float(model_final_a.predict_proba(scaler_final_a.transform(X_today))[0, 1])
     prob_b = float(model_final_b.predict_proba(scaler_final_b.transform(X_today))[0, 1])
@@ -509,6 +477,7 @@ def run_sniper_dt_optimizer(
     return {
         "symbol": symbol,
         "curr_date": curr_date,
+        "signal_date": pd.Timestamp(today_row["Date"].iloc[0]).date().isoformat(),
         "last_signal": last_signal,
         "last_prob_a": round(prob_a, 4),
         "last_prob_b": round(prob_b, 4),
@@ -527,7 +496,8 @@ def run_sniper_dt_optimizer(
         "oos_days": oos_days,
         "label_horizon": int(label_horizon),
         "slides": slides_out,
-        "cache_hit": bool(reuse),
+        "cache_hit": False,
+        "metrics_scope": "threshold_calibration",
         "tp_mult": float(tp_mult),
         "sl_mult": float(sl_mult),
         "data_limited": bool(data_limited),

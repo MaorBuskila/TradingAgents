@@ -160,6 +160,8 @@ def get_stock_stats_indicators_window(
         ),
     }
 
+    if indicator.startswith("rsi_") and indicator[4:] in {str(n) for n in range(2, 51)}:
+        best_ind_params.setdefault(indicator, "Adaptive RSI. Use the supplied thresholds.")
     if indicator not in best_ind_params:
         raise ValueError(
             f"Indicator {indicator} is not supported. Please choose from: {list(best_ind_params.keys())}"
@@ -229,6 +231,12 @@ def _get_stock_stats_bulk(
     from stockstats import wrap
 
     data = load_ohlcv(symbol, curr_date)
+    if indicator.startswith("rsi_") and indicator[4:].isdigit():
+        # Use exactly the same smoothing and initialization as the optimizer.
+        from tradingagents.quant_ml.optimizers.rsi_optimizer_algo import _calc_rsi
+        values = _calc_rsi(data["Close"].astype(float), int(indicator[4:]))
+        return dict(zip(data["Date"].dt.strftime("%Y-%m-%d"),
+                        ("N/A" if pd.isna(v) else float(v) for v in values)))
     df = wrap(data)
     df["Date"] = df["Date"].dt.strftime("%Y-%m-%d")
 

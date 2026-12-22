@@ -12,6 +12,7 @@ Table: rsi_params_cache
 """
 
 import sqlite3
+from .optimization_history import ensure_history, read_snapshot, snapshot
 import os
 import urllib.parse
 from pathlib import Path
@@ -44,6 +45,7 @@ def _get_conn() -> sqlite3.Connection:
     The path is percent-encoded before embedding in the URI so spaces and
     other special characters in the project path do not break the URI.
     """
+    _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     encoded = urllib.parse.quote(str(_DB_PATH), safe="/:")
     uri = f"file:{encoded}?nolock=1"
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
@@ -72,6 +74,7 @@ def _ensure_table() -> None:
             optimized_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    ensure_history(conn)
     conn.commit()
     conn.close()
 
@@ -84,7 +87,7 @@ _ensure_table()
 # Public API
 # ---------------------------------------------------------------------------
 
-def get_rsi_params(ticker: str) -> Optional[Dict[str, Any]]:
+def get_rsi_params(ticker: str, *, as_of: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Load cached RSI params for a ticker.
 
@@ -95,6 +98,8 @@ def get_rsi_params(ticker: str) -> Optional[Dict[str, Any]]:
 
     Returns None if no cache entry exists.
     """
+    if as_of is not None:
+        return read_snapshot(_get_conn(), ticker, as_of)
     conn = _get_conn()
     row = conn.execute(
         "SELECT * FROM rsi_params_cache WHERE ticker = ?",
@@ -117,6 +122,7 @@ def upsert_rsi_params(
     test_days: int = 90,
     optimizer_provider: str = "algo",
     model_used: str = "",
+    *, through: Optional[str] = None,
 ) -> None:
     """
     Insert or replace RSI optimization result for a ticker.
@@ -149,6 +155,7 @@ def upsert_rsi_params(
         oos_sharpe, is_sharpe, confidence, regime,
         training_days, test_days, optimizer_provider, model_used,
     ))
+    snapshot(conn, "rsi_params_cache", ticker, through)
     conn.commit()
     conn.close()
 
@@ -173,6 +180,7 @@ def delete_rsi_params(ticker: str) -> bool:
         "DELETE FROM rsi_params_cache WHERE ticker = ?",
         (ticker.upper().strip(),)
     )
+    conn.execute("DELETE FROM optimization_history WHERE ticker=?", (ticker.strip().upper(),))
     conn.commit()
     affected = cursor.rowcount
     conn.close()

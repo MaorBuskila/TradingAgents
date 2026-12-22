@@ -158,7 +158,7 @@ def compute_rsi_signal(
     today  = as_of_date or datetime.now().strftime("%Y-%m-%d")
 
     # ── STEP 1: GET PARAMS ────────────────────────────────────────────────
-    cached = get_rsi_params(symbol)
+    cached = get_rsi_params(symbol, as_of=today)
     if cached:
         period     = int(cached["optimal_period"])
         overbought = float(cached["optimal_upper"])

@@ -11,6 +11,7 @@ Table: ema_params_cache
 """
 
 import sqlite3
+from .optimization_history import ensure_history, read_snapshot, snapshot
 import os
 import urllib.parse
 from pathlib import Path
@@ -27,6 +28,7 @@ _DB_PATH = _project_root() / "data" / "ema_cache.db"
 
 
 def _get_conn() -> sqlite3.Connection:
+    _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     encoded = urllib.parse.quote(str(_DB_PATH), safe="/:")
     uri = f"file:{encoded}?nolock=1"
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
@@ -52,6 +54,7 @@ def _ensure_table() -> None:
             optimized_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    ensure_history(conn)
     conn.commit()
     conn.close()
 
@@ -59,8 +62,10 @@ def _ensure_table() -> None:
 _ensure_table()
 
 
-def get_ema_params(ticker: str) -> Optional[Dict[str, Any]]:
+def get_ema_params(ticker: str, *, as_of: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Return cached EMA params for ticker, or None if not found."""
+    if as_of is not None:
+        return read_snapshot(_get_conn(), ticker, as_of)
     conn = _get_conn()
     row = conn.execute(
         "SELECT * FROM ema_params_cache WHERE ticker = ?",
@@ -81,6 +86,7 @@ def upsert_ema_params(
     combos_tested: int = 0,
     training_days: int = 180,
     test_days: int = 90,
+    *, through: Optional[str] = None,
 ) -> None:
     """Insert or replace EMA optimization result for a ticker."""
     conn = _get_conn()
@@ -107,6 +113,7 @@ def upsert_ema_params(
         is_sharpe, oos_sharpe, confidence, combos_tested,
         training_days, test_days,
     ))
+    snapshot(conn, "ema_params_cache", ticker, through)
     conn.commit()
     conn.close()
 
@@ -131,6 +138,7 @@ def delete_ema_params(ticker: str) -> bool:
         "DELETE FROM ema_params_cache WHERE ticker = ?",
         (ticker.upper().strip(),)
     )
+    conn.execute("DELETE FROM optimization_history WHERE ticker=?", (ticker.strip().upper(),))
     conn.commit()
     affected = cursor.rowcount
     conn.close()

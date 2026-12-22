@@ -39,7 +39,6 @@ import pandas as pd
 from typing import Annotated
 
 from tradingagents.dataflows.config import get_config
-from tradingagents.dataflows.llm_invoke import invoke_chat_model_human_message
 
 from tradingagents.quant_ml.optimizers.rsi_optimizer_algo import (
     _load_price_data,
@@ -229,6 +228,7 @@ Rules for the ranges:
         logs.append(f"   Signals: vol={signals['volatility_percentile']}%, "
                     f"trend={signals['trend_direction']}, RSI14={signals['rsi14_current']}")
 
+        from tradingagents.dataflows.llm_invoke import invoke_chat_model_human_message
         llm_response, token_usage = invoke_chat_model_human_message(
             prompt, provider=llm_provider, model=llm_model
         )
@@ -383,7 +383,7 @@ def run_llm_optimizer(
     # ── Ask LLM for narrowed grid ──────────────────────────────────────────
     llm_available = (llm_provider != "heuristic")
     grid = _ask_llm_for_grid(symbol, signals, llm_provider=llm_provider, llm_model=llm_model, logs=logs)
-    if grid.get("token_usage", {}).get("model") == "heuristic" and llm_provider not in (None, "heuristic"):
+    if grid.get("token_usage", {}).get("model") == "heuristic":
         llm_available = False
 
     # ── Build the narrowed grid from LLM suggestions ───────────────────────

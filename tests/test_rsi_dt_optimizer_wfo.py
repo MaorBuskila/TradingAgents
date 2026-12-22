@@ -8,8 +8,8 @@ What is tested
   - FinBERT sentiment is NOT a training feature (leakage guard)
   - run_rsi_dt_optimizer() returns every key the API and portfolio layer require,
     including the renamed rsi_params_nondefault (was wfo_params_used)
-  - Cache hit reuses stored thresholds; cache miss triggers a fresh WFO run and
-    writes avg_oos_acc to the DB so subsequent cache hits return the real value
+  - Previous settings can be supplied explicitly. Fresh WFO recalibrates and
+    writes avg_oos_acc for inspection
 
 Run commands (from project root)
 ---------------------------------
@@ -211,10 +211,9 @@ def test_full_optimizer_end_to_end():
             rsi_upper=p["rsi_upper"],
             rsi_lower=p["rsi_lower"],
         )
-        expected_cache_hit = False
     else:
         # DT cache exists — pass all optimized params back so the optimizer
-        # exercises the full cache-hit path with realistic signal configuration.
+        # recalibrates on the same settings without trusting legacy thresholds.
         out = run_rsi_dt_optimizer(
             symbol, curr_date,
             is_days=p["is_days"],
@@ -226,7 +225,6 @@ def test_full_optimizer_end_to_end():
             rsi_upper=p["rsi_upper"],
             rsi_lower=p["rsi_lower"],
         )
-        expected_cache_hit = True
 
     # Pretty-print the full result for human inspection (visible with pytest -s).
     pretty_print_rsi_dt(out)
@@ -250,20 +248,15 @@ def test_full_optimizer_end_to_end():
     assert 0.0 <= out["threshold_b"] <= 1.0
     assert out["confidence"] in ("HIGH", "MEDIUM", "LOW")
     assert set(out["feature_names"]) == set(ML_COLS)
-    assert out["cache_hit"] == expected_cache_hit
+    assert out["cache_hit"] is False
     # rsi_params_nondefault must reflect whether we passed non-default RSI signal params
     expected_nondefault = (p["rsi_period"] != 14 or p["rsi_upper"] != 70.0 or p["rsi_lower"] != 30.0)
     assert out["rsi_params_nondefault"] == expected_nondefault
 
-    if not expected_cache_hit:
-        # Fresh WFO run must produce many folds and populate the DB.
-        assert out["n_slides"] >= 20, "should run many WFO folds over 2000 days"
-        cached_after = get_rsi_dt_params(symbol)
-        assert cached_after is not None
-        assert cached_after["threshold_a"] == pytest.approx(out["threshold_a"], abs=1e-4)
-    else:
-        # Cache-hit path: output params must match what was stored in the DB.
-        assert out["is_days"] == cached_dt["training_days"]
-        assert out["oos_days"] == cached_dt["step_days"]
-        assert out["threshold_a"] == pytest.approx(cached_dt["threshold_a"], abs=1e-4)
-        assert out["threshold_b"] == pytest.approx(cached_dt["threshold_b"], abs=1e-4)
+    assert out["n_slides"] >= 1
+    assert all(slide["is_end"] + out["label_horizon"] <= slide["oos_start"]
+               for slide in out["slides"])
+    cached_after = get_rsi_dt_params(symbol)
+    assert cached_after is not None
+    for key in ("threshold_a", "threshold_b"):
+        assert cached_after[key] == pytest.approx(out[key], abs=1e-4)

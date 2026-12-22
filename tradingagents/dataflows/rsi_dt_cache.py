@@ -28,6 +28,7 @@ _DB_PATH = _project_root() / "data" / "rsi_cache.db"
 
 
 def _get_conn() -> sqlite3.Connection:
+    _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     encoded = urllib.parse.quote(str(_DB_PATH), safe="/:")
     uri = f"file:{encoded}?nolock=1"
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)

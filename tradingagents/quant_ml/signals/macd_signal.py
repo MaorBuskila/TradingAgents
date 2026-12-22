@@ -183,7 +183,7 @@ def compute_macd_signal(
     today  = as_of_date or datetime.now().strftime("%Y-%m-%d")
 
     # ── STEP 1: GET PARAMS ────────────────────────────────────────────────
-    cached = get_macd_params(symbol)
+    cached = get_macd_params(symbol, as_of=today)
     if cached:
         fast_period   = int(cached["optimal_fast"])
         slow_period   = int(cached["optimal_slow"])

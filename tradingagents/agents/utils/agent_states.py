@@ -57,6 +57,7 @@ class AgentState(MessagesState):
     rsi_is_sharpe: Annotated[float, "In-sample Sharpe ratio of optimized params"]
     rsi_confidence: Annotated[str, "Optimization confidence: HIGH / MEDIUM / LOW"]
     rsi_regime: Annotated[str, "Market regime detected during optimization"]
+    rsi_source: str
     rsi_from_cache: Annotated[bool, "True if RSI params were loaded from DB cache"]
 
     # research step

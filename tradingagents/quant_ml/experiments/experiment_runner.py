@@ -73,17 +73,18 @@ def run_single_rule_set(
     )
 
     feature_cols = list(rule_set.feature_cols)
+    feat_full["_forward"] = feat_full["price"].pct_change(fill_method=None).shift(-1)
     mask = labels_full.notna() & feat_full[feature_cols].notna().all(axis=1)
     feat_df = feat_full[mask].copy()
     labels = labels_full[mask].astype(int)
 
-    if len(feat_df) < is_days + oos_days:
+    if len(feat_df) < is_days + oos_days + label_horizon:
         raise ValueError(
             f"[{rule_set.name}] Too few labeled bars for {symbol}: {len(feat_df)} "
-            f"(need {is_days + oos_days})"
+            f"(need {is_days + oos_days + label_horizon})"
         )
 
-    wfo = _run_wfo(feat_df, labels, is_days=is_days, oos_days=oos_days, feature_cols=feature_cols)
+    wfo = _run_wfo(feat_df, labels, is_days=is_days, oos_days=oos_days, feature_cols=feature_cols, label_horizon=label_horizon)
 
     threshold_a = _rolling_quantile(
         wfo["oos_preds_a"].tolist(), ROLLING_THRESHOLD_WINDOW, THRESHOLD_PERCENTILE,

@@ -13,6 +13,7 @@ Table: sniper_params_cache
 from __future__ import annotations
 
 import sqlite3
+from .optimization_history import ensure_history, read_snapshot, snapshot
 import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -29,6 +30,7 @@ _DB_PATH = _project_root() / "data" / "sniper_cache.db"
 
 
 def _get_conn() -> sqlite3.Connection:
+    _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     encoded = urllib.parse.quote(str(_DB_PATH), safe="/:")
     uri = f"file:{encoded}?nolock=1"
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
@@ -60,6 +62,7 @@ _CREATE_DDL = """
 def _ensure_table() -> None:
     conn = _get_conn()
     conn.execute(_CREATE_DDL)
+    ensure_history(conn)
     conn.commit()
 
     # Migrate: if the table has legacy EMA columns (moved to ema_cache.db),
@@ -83,8 +86,10 @@ def _ensure_table() -> None:
 _ensure_table()
 
 
-def get_sniper_params(ticker: str) -> Optional[Dict[str, Any]]:
+def get_sniper_params(ticker: str, *, as_of: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Return cached DT params for ticker, or None if not found."""
+    if as_of is not None:
+        return read_snapshot(_get_conn(), ticker, as_of)
     conn = _get_conn()
     row = conn.execute(
         "SELECT * FROM sniper_params_cache WHERE ticker = ?",
@@ -102,6 +107,7 @@ def upsert_sniper_params(
     dt_oos_hit_rate: float | None = None,
     training_days: int = 1000,
     test_days: int = 20,
+    *, through: Optional[str] = None,
 ) -> None:
     """Insert or replace DT optimization result for a ticker."""
     conn = _get_conn()
@@ -125,6 +131,7 @@ def upsert_sniper_params(
         dt_oos_sharpe, dt_oos_hit_rate,
         training_days, test_days,
     ))
+    snapshot(conn, "sniper_params_cache", ticker, through)
     conn.commit()
     conn.close()
 
@@ -146,6 +153,7 @@ def delete_sniper_params(ticker: str) -> bool:
         "DELETE FROM sniper_params_cache WHERE ticker = ?",
         (ticker.upper().strip(),),
     )
+    conn.execute("DELETE FROM optimization_history WHERE ticker=?", (ticker.strip().upper(),))
     conn.commit()
     n = cur.rowcount
     conn.close()

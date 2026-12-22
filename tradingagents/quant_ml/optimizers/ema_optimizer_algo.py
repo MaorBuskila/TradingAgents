@@ -186,6 +186,7 @@ def run_algo_optimizer(
 
     # ── Cache result ──────────────────────────────────────────────────────────
     upsert_ema_params(
+        through=curr_date,
         ticker=symbol,
         optimal_fast=int(best_params["optimal_fast"]),
         optimal_slow=int(best_params["optimal_slow"]),

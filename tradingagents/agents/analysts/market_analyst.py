@@ -21,11 +21,10 @@ def create_market_analyst(llm):
         rsi_oos_sharpe = state.get("rsi_oos_sharpe",     0.0)
         rsi_confidence = state.get("rsi_confidence",     "UNKNOWN")
         rsi_regime     = state.get("rsi_regime",         "unknown")
-        rsi_from_cache = state.get("rsi_from_cache",     False)
-        cache_label    = " (from cache)" if rsi_from_cache else " (freshly optimized)"
+        cache_label = state.get("rsi_source", "unknown")
 
         adaptive_rsi_context = f"""
-⚡ ADAPTIVE RSI OPTIMIZATION RESULTS{cache_label}:
+⚡ ADAPTIVE RSI OPTIMIZATION RESULTS ({cache_label}):
   • Optimal Period    : {rsi_period}  (default RSI uses 14)
   • Overbought Level  : {rsi_upper}  (default 70)
   • Oversold Level    : {rsi_lower}  (default 30)
@@ -35,7 +34,8 @@ def create_market_analyst(llm):
 
 IMPORTANT: When selecting and interpreting RSI indicators, use RSI({rsi_period}) as your primary momentum indicator.
 Apply {rsi_upper} as the overbought threshold and {rsi_lower} as the oversold threshold — NOT the standard 70/30 defaults.
-These parameters were walk-forward validated on out-of-sample data for this specific ticker.
+Request rsi_{rsi_period} explicitly. If source is default or unknown, label it as a baseline.
+Never present fallback values or missing metrics as validated performance.
 """
         # ───────────────────────────────────────────────────────────────────
 

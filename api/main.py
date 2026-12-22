@@ -732,6 +732,7 @@ def rsi_optimize(req: RsiOptimizeRequest):
             winner, provider = algo_result, "algo"
 
         upsert_rsi_params(
+            through=req.date,
             ticker             = symbol,
             optimal_period     = winner.optimal_period,
             optimal_upper      = winner.optimal_upper,
@@ -947,6 +948,7 @@ def macd_optimize(req: MacdOptimizeRequest):
             provider = req.llm_provider or "llm"
 
         upsert_macd_params(
+            through=req.date,
             ticker=symbol,
             optimal_fast=winner_result.optimal_fast,
             optimal_slow=winner_result.optimal_slow,
@@ -1588,6 +1590,7 @@ def sniper_optimize(req: SniperOptimizeRequest):
     )
 
     upsert_sniper_params(
+        through=req.date,
         ticker=sym,
         threshold_a=float(dt_result["threshold_a"]),
         threshold_b=float(dt_result["threshold_b"]),

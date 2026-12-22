@@ -11,7 +11,7 @@ Pipeline:
   3. Triple Barrier labels: 2.0*ATR upper / 1.0*ATR lower, 10-bar horizon.
   4. WFO Model A (sliding): train=1000, step=20, fresh StandardScaler per fold,
      scale_pos_weight auto-computed per fold to handle label imbalance.
-  5. Model B (fixed, crash-aware): trained on the oldest 1500 bars (which
+  5. Model B (fixed, crash-aware): trained on up to the first 1500 training bars (which
      span known stress regimes), scored on the same OOS test slices.
   6. Dynamic thresholds: rolling 85th percentile over the last ~250 OOS
      predictions per model.
@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 import os
 import warnings
-from datetime import datetime, timedelta
+from datetime import datetime
 
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 os.environ["OMP_NUM_THREADS"] = "1"
@@ -35,15 +35,12 @@ os.environ["OMP_NUM_THREADS"] = "1"
 import numpy as np
 import pandas as pd
 import yfinance as yf
-import torch
 from xgboost import XGBClassifier
 from sklearn.preprocessing import StandardScaler
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 from tradingagents.quant_ml.indicators.stockstats_utils import yf_retry
 from tradingagents.quant_ml.indicators.adx_di import compute_adx_di
 from tradingagents.dataflows.rsi_dt_cache import (
-    get_rsi_dt_params,
     upsert_rsi_dt_params,
 )
 
@@ -55,7 +52,6 @@ MODELS = {"tokenizer": None, "model": None}
 FETCH_YEARS = 8
 WARMUP_BARS = 210
 MIN_USABLE_BARS = 1400
-CACHE_TTL_DAYS = 7
 ROLLING_THRESHOLD_WINDOW = 250
 THRESHOLD_PERCENTILE = 0.85
 MODEL_B_TRAIN_BARS = 1500
@@ -67,6 +63,7 @@ HIGH_VOL_PCT = 80.0
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _load_finbert():
+    from transformers import AutoTokenizer, AutoModelForSequenceClassification
     if MODELS["model"] is None:
         name = "ProsusAI/finbert"
         MODELS["tokenizer"] = AutoTokenizer.from_pretrained(name)
@@ -79,6 +76,7 @@ def _sentiment_today(symbol: str) -> float | None:
     """FinBERT sentiment score for the most recent headlines. Positive - Negative.
     Returns None on network/API failure so callers can skip the veto rather than block."""
     try:
+        import torch
         tokenizer, model = _load_finbert()
         news = yf.Ticker(symbol).news or []
         headlines = [item.get("title", "") for item in news][:10]
@@ -250,19 +248,6 @@ def _oos_backtest_stats(
     return sharpe, hit_rate, int(take.sum())
 
 
-def _cache_is_fresh(cached: dict | None) -> bool:
-    if not cached or not cached.get("optimized_at"):
-        return False
-    try:
-        ts = str(cached["optimized_at"])
-        try:
-            dt = datetime.fromisoformat(ts)
-        except ValueError:
-            dt = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
-        return datetime.utcnow() - dt < timedelta(days=CACHE_TTL_DAYS)
-    except Exception:
-        return False
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # WFO core
@@ -277,6 +262,7 @@ def _run_wfo(
     is_days: int,
     oos_days: int,
     feature_cols: list[str] | None = None,
+    label_horizon: int = 10,
 ) -> dict:
     """Walk-forward for Model A (sliding) + Model B (fixed crash window)."""
     cols = feature_cols if feature_cols is not None else ML_COLS
@@ -284,8 +270,10 @@ def _run_wfo(
     y = labels.to_numpy(dtype=float)
     n = len(X)
 
-    # Model B trains once on oldest MODEL_B_TRAIN_BARS bars.
-    b_end = min(MODEL_B_TRAIN_BARS, max(n - is_days - oos_days, is_days))
+    # Model B freezes at the end of the first training window.
+    if min(is_days, oos_days, label_horizon) < 1 or n < is_days + label_horizon + oos_days:
+        raise ValueError("Insufficient data for a purged fold")
+    b_end = min(MODEL_B_TRAIN_BARS, is_days)
     X_b_train, y_b_train = X[:b_end], y[:b_end]
     scaler_b = StandardScaler()
     X_b_scaled = scaler_b.fit_transform(X_b_train)
@@ -300,16 +288,18 @@ def _run_wfo(
 
     close = feat_df["price"].to_numpy(dtype=float)
     # forward-return proxy for OOS trade stats: next-bar return at entry
-    returns = np.concatenate([[0.0], np.diff(close) / close[:-1]])
+    # One-bar forward return, never the price move already in the features.
+    returns = (feat_df["_forward"].to_numpy(dtype=float) if "_forward" in feat_df
+               else np.append(np.diff(close) / close[:-1], np.nan))
 
     slide_idx = 0
-    # Model A starts its first training window at index 0; first OOS fold begins at is_days.
+    # Model A starts its first training window at index 0; first OOS fold begins after the label horizon.
     # We continue stepping by oos_days until we run out of test bars.
     start = 0
-    while start + is_days + oos_days <= n:
+    while start + is_days + label_horizon + oos_days <= n:
         is_start = start
         is_end = start + is_days
-        oos_start = is_end
+        oos_start = is_end + label_horizon
         oos_end = min(is_end + oos_days, n)
 
         X_tr, y_tr = X[is_start:is_end], y[is_start:is_end]
@@ -377,6 +367,8 @@ def run_rsi_dt_optimizer(
     force_reoptimize: bool = False,
     **_kwargs,
 ) -> dict:
+    if label_horizon < 1:
+        raise ValueError("label_horizon must be positive")
     log.info("[rsi_dt] WFO+TripleBarrier optimizer for %s @ %s", symbol, curr_date)
 
     is_days = max(int(is_days), 500)
@@ -393,6 +385,8 @@ def run_rsi_dt_optimizer(
     ))
     if df is None or df.empty:
         raise ValueError(f"No data for {symbol}")
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
     df = df[df.index <= curr_ts].copy()
     if len(df) < MIN_USABLE_BARS:
         raise ValueError(
@@ -415,37 +409,25 @@ def run_rsi_dt_optimizer(
     )
 
     # Keep rows with valid labels AND no NaN in features
+    feat_full["_forward"] = feat_full["price"].pct_change(fill_method=None).shift(-1)
     mask = labels_full.notna() & feat_full[ML_COLS].notna().all(axis=1)
     feat_df = feat_full[mask].copy()
     labels = labels_full[mask].astype(int)
 
-    if len(feat_df) < is_days + oos_days:
+    if len(feat_df) < is_days + oos_days + label_horizon:
         raise ValueError(
             f"Too few labeled bars for {symbol}: {len(feat_df)} "
-            f"(need at least {is_days + oos_days})"
+            f"(need at least {is_days + oos_days + label_horizon})"
         )
 
-    # 4. WFO: cache-aware
-    cached = None if force_reoptimize else get_rsi_dt_params(symbol)
-    reuse_cache = _cache_is_fresh(cached)
-
-    if reuse_cache:
-        log.info("[rsi_dt] reusing cached thresholds for %s", symbol)
-        wfo = None
-    else:
-        wfo = _run_wfo(feat_df, labels, is_days=is_days, oos_days=oos_days)
-
-    # 5. Thresholds (rolling 85-pctile on last ~250 OOS preds per model)
-    if reuse_cache:
-        threshold_a = float(cached["threshold_a"])
-        threshold_b = float(cached["threshold_b"])
-    else:
-        threshold_a = _rolling_quantile(
-            wfo["oos_preds_a"].tolist(), ROLLING_THRESHOLD_WINDOW, THRESHOLD_PERCENTILE,
-        )
-        threshold_b = _rolling_quantile(
-            wfo["oos_preds_b"].tolist(), ROLLING_THRESHOLD_WINDOW, THRESHOLD_PERCENTILE,
-        )
+    # Legacy DT rows lack data cutoff and feature provenance. Always recalibrate.
+    wfo = _run_wfo(feat_df, labels, is_days=is_days, oos_days=oos_days, label_horizon=label_horizon)
+    threshold_a = _rolling_quantile(
+        wfo["oos_preds_a"].tolist(), ROLLING_THRESHOLD_WINDOW, THRESHOLD_PERCENTILE,
+    )
+    threshold_b = _rolling_quantile(
+        wfo["oos_preds_b"].tolist(), ROLLING_THRESHOLD_WINDOW, THRESHOLD_PERCENTILE,
+    )
 
     # 6. Final retrain on most recent data, predict today
     X_all = feat_df[ML_COLS].to_numpy(dtype=float)
@@ -458,26 +440,18 @@ def run_rsi_dt_optimizer(
     model_final_a = _make_model(_spw(y_tail))
     model_final_a.fit(X_tail_scaled, y_tail)
 
-    # Model B: refit on oldest MODEL_B_TRAIN_BARS if we ran WFO;
-    # otherwise rebuild from the full feature frame (cache path).
-    if wfo is not None:
-        model_final_b = wfo["model_b"]
-        scaler_final_b = wfo["scaler_b"]
-    else:
-        b_end = min(MODEL_B_TRAIN_BARS, max(len(X_all) - is_days, is_days))
-        scaler_final_b = StandardScaler()
-        X_b_scaled = scaler_final_b.fit_transform(X_all[:b_end])
-        model_final_b = _make_model(_spw(y_all[:b_end]))
-        model_final_b.fit(X_b_scaled, y_all[:b_end])
+    model_final_b = wfo["model_b"]
+    scaler_final_b = wfo["scaler_b"]
 
-    # Today's feature row: last available row in the full (pre-label-mask) frame.
     today_row = feat_full.iloc[[-1]]
+    if not np.isfinite(today_row[ML_COLS].to_numpy(dtype=float)).all():
+        raise ValueError("Incomplete features on latest bar")
     X_today = today_row[ML_COLS].to_numpy(dtype=float)
     prob_a = float(model_final_a.predict_proba(scaler_final_a.transform(X_today))[0, 1])
     prob_b = float(model_final_b.predict_proba(scaler_final_b.transform(X_today))[0, 1])
 
     # 7. Sentiment only for TODAY (post-model veto)
-    sentiment_today = _sentiment_today(symbol)
+    sentiment_today = _sentiment_today(symbol) if curr_ts.date() == datetime.now().date() else None
 
     # 8. Signal logic
     price_today = float(today_row["price"].iloc[0])
@@ -488,27 +462,17 @@ def run_rsi_dt_optimizer(
     last_signal = int(model_agree and sentiment_ok and macro_up)
 
     # 9. OOS metrics + confidence
-    if wfo is not None and len(wfo["oos_preds_a"]):
-        oos_sharpe, hit_rate, trade_count = _oos_backtest_stats(
-            wfo["oos_preds_a"], threshold_a,
-            wfo["oos_labels"], wfo["oos_returns"],
-        )
-        a_fires = wfo["oos_preds_a"] > threshold_a
-        b_fires = wfo["oos_preds_b"] > threshold_b
-        either  = a_fires | b_fires
-        agreement_rate = float((a_fires & b_fires)[either].mean()) if either.any() else 0.0
-        avg_oos_acc = float(np.mean([s["oos_acc"] for s in wfo["slides"]])) if wfo["slides"] else 0.0
-        n_slides = len(wfo["slides"])
-        slides_out = wfo["slides"]
-    else:
-        oos_sharpe = float(cached["oos_sharpe"]) if cached else 0.0
-        hit_rate = float(cached["oos_hit_rate"]) if cached else 0.0
-        trade_count = int(cached["oos_trade_count"]) if cached else 0
-        agreement_rate = 0.6 if cached and cached.get("confidence") == "HIGH" else 0.5
-        avg_oos_acc = float(cached.get("avg_oos_acc", 0.0)) if cached else 0.0
-        n_slides = int(cached["n_slides"]) if cached else 0
-        slides_out = []
-
+    oos_sharpe, hit_rate, trade_count = _oos_backtest_stats(
+        wfo["oos_preds_a"], threshold_a,
+        wfo["oos_labels"], wfo["oos_returns"],
+    )
+    a_fires = wfo["oos_preds_a"] > threshold_a
+    b_fires = wfo["oos_preds_b"] > threshold_b
+    either  = a_fires | b_fires
+    agreement_rate = float((a_fires & b_fires)[either].mean()) if either.any() else 0.0
+    avg_oos_acc = float(np.mean([s["oos_acc"] for s in wfo["slides"]])) if wfo["slides"] else 0.0
+    n_slides = len(wfo["slides"])
+    slides_out = wfo["slides"]
     confidence = _confidence_tier(oos_sharpe, agreement_rate)
 
     # 10. Size mult — halve position in high-vol regime
@@ -517,7 +481,7 @@ def run_rsi_dt_optimizer(
     atr_pct_rank = float((atr_norm_hist < atr_norm_today).mean() * 100) if len(atr_norm_hist) else 50.0
     size_mult = 0.5 if atr_pct_rank > HIGH_VOL_PCT else 1.0
 
-    # 11. Cache (only on fresh WFO run)
+    # 11. Keep the last calibration for inspection, never as a historical input.
     if wfo is not None:
         try:
             upsert_rsi_dt_params(
@@ -544,6 +508,7 @@ def run_rsi_dt_optimizer(
     return {
         "symbol": symbol,
         "curr_date": curr_date,
+        "signal_date": pd.Timestamp(today_row.index[0]).date().isoformat(),
         "last_signal": last_signal,
         "last_prob_a": round(prob_a, 4),
         "last_prob_b": round(prob_b, 4),
@@ -568,5 +533,6 @@ def run_rsi_dt_optimizer(
         "label_horizon": int(label_horizon),
         "min_prob_threshold": round(max(threshold_a, threshold_b), 4),
         "slides": slides_out,
-        "cache_hit": bool(reuse_cache),
+        "cache_hit": False,
+        "metrics_scope": "threshold_calibration",
     }
