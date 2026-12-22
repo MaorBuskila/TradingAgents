@@ -257,10 +257,19 @@ class TradingAgentsGraph:
         if updates:
             self.memory_log.batch_update_with_outcomes(updates)
 
-    def propagate(self, company_name, trade_date, *, on_chunk=None, callbacks=None, price_check=None):
+    def propagate(self, company_name, trade_date, *, on_chunk=None, callbacks=None, price_check=None, inputs=None):
         with research_run(trade_date, self.config) as run:
             run.symbol = company_name
-            if price_check:
+            if inputs is not None:
+                from tradingagents.dataflows.nvda_inputs import NvdaInputs
+                if (not isinstance(inputs, NvdaInputs) or inputs.day != run.day
+                        or company_name != "NVDA" or price_check is not None
+                        or Path(self.config["data_cache_dir"]).resolve() != inputs.folder
+                        or self.config.get("checkpoint_enabled") or self.config.get("memory_log_path")):
+                    raise ValueError("Use matching, isolated NVDA verification inputs")
+                run.inputs = inputs
+                run.price_check = inputs.check
+            elif price_check:
                 run.price_check = {k: price_check.get(k) for k in ("symbol", "day", "verified", "sources")}
             run.on_chunk = on_chunk
             run.callbacks = callbacks
@@ -416,6 +425,7 @@ class TradingAgentsGraph:
                 "optimizer": {k: v for k, v in final_state.items() if k.startswith("rsi_")},
                 "evidence": run.evidence,
                 "price_check": run.price_check,
+                "input_summary": run.inputs.trace if run.inputs else None,
                 "role_audit": run.audit,
                 "wait_reasons": run.wait_reasons,
                 "state": self.log_states_dict[str(trade_date)],

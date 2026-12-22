@@ -206,6 +206,11 @@ def get_vendor(category: str, method: str = None) -> str:
 
 def route_to_vendor(method: str, *args, **kwargs):
     """Route method calls to appropriate vendor implementation with fallback support."""
+    from .research_run import current_run
+    from functools import partial
+    run = current_run.get()
+    if run is not None and run.inputs is not None:
+        return run.fetch("nvda_inputs", method, partial(run.inputs.tool, method), *args, **kwargs)
     category = get_category_for_method(method)
     vendor_config = get_vendor(category, method)
     primary_vendors = [v.strip() for v in vendor_config.split(',')]
@@ -228,8 +233,6 @@ def route_to_vendor(method: str, *args, **kwargs):
         impl_func = vendor_impl[0] if isinstance(vendor_impl, list) else vendor_impl
 
         try:
-            from .research_run import current_run
-            run = current_run.get()
             if run is not None:
                 return run.fetch(vendor, method, impl_func, *args, **kwargs)
             return impl_func(*args, **kwargs)

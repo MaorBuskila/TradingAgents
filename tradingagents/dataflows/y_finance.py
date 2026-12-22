@@ -19,7 +19,16 @@ def get_YFin_data_online(
     ticker = yf.Ticker(symbol.upper())
 
     # Fetch historical data for the specified date range
-    data = yf_retry(lambda: ticker.history(start=start_date, end=end_date))
+    # Yahoo's end is exclusive. Keep the tool's interval inclusive and
+    # discard any out-of-window bars even if the vendor ignores the bounds.
+    exclusive = (datetime.strptime(end_date, "%Y-%m-%d") + relativedelta(days=1)).date().isoformat()
+    data = yf_retry(lambda: ticker.history(start=start_date, end=exclusive))
+    if not data.empty:
+        days = data.index.strftime("%Y-%m-%d")
+        data = data[(days >= start_date) & (days <= end_date)].copy()
+        if not data.index.is_unique or days[(days >= start_date) & (days <= end_date)].has_duplicates:
+            return "Unavailable: duplicate session dates"
+        data = data.sort_index()
 
     # Check if data is empty
     if data.empty:

@@ -25,7 +25,10 @@ def main():
     parser.add_argument("--deep")
     parser.add_argument("--price-check", type=Path,
                         help="Trusted JSON reconciliation: symbol, day, verified, sources")
+    parser.add_argument("--live-inputs", type=Path, help="NVDA collector JSON and matching snapshot.json directory")
     args = parser.parse_args()
+    if args.live_inputs and (args.price_check or args.symbol.upper() != "NVDA"):
+        parser.error("--live-inputs computes its own NVDA price check")
     check = json.loads(args.price_check.read_text()) if args.price_check else None
     folder = Path(mkdtemp(prefix="maor-verification-"))
     cfg = dict(DEFAULT_CONFIG, results_dir=str(folder), data_cache_dir=str(folder),
@@ -39,8 +42,14 @@ def main():
         if args.chat_queue:
             from .chat_bridge import ChatBridge
             bridge = ChatBridge(args.chat_queue)
+        inputs = None
+        if args.live_inputs:
+            from tradingagents.dataflows.nvda_inputs import NvdaInputs
+            inputs = NvdaInputs(json.loads((args.live_inputs / "live.json").read_text()),
+                                json.loads((args.live_inputs / "snapshot.json").read_text()),
+                                args.day, folder)
         graph = TradingAgentsGraph(config=cfg, chat_bridge=bridge)
-        state, decision = graph.propagate(args.symbol.upper(), args.day, price_check=check)
+        state, decision = graph.propagate(args.symbol.upper(), args.day, price_check=check, inputs=inputs)
     finally:
         rsi_cache._DB_PATH = original
 

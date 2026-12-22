@@ -63,6 +63,7 @@ class ResearchRun:
         self.callbacks = None
         self.evidence = {}
         self.symbol = None
+        self.inputs = None
         self.price_check = {}
         self.audit = []
         self.wait_reasons = []
@@ -70,7 +71,8 @@ class ResearchRun:
         self._lock = Lock()
 
     def _bound(self, method, args, kwargs):
-        if method not in BOUNDS and (self.replay or self.day != today()):
+        dated = self.inputs is not None and method in SNAPSHOTS
+        if not dated and method not in BOUNDS and (self.replay or self.day != today()):
             return "No verified historical publication date"
         spec = BOUNDS.get(method) or SNAPSHOTS.get(method)
         if not spec:
