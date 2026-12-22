@@ -9,6 +9,7 @@ from threading import Lock
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+analyst_receipts = ContextVar("analyst_receipts", default=None)
 current_run = ContextVar("research_run", default=None)
 NY = ZoneInfo("America/New_York")
 
@@ -61,6 +62,10 @@ class ResearchRun:
         self.on_chunk = None
         self.callbacks = None
         self.evidence = {}
+        self.symbol = None
+        self.price_check = {}
+        self.audit = []
+        self.wait_reasons = []
         self._requests = {}
         self._lock = Lock()
 
@@ -96,13 +101,17 @@ class ResearchRun:
         with self._lock:
             pending = self._requests.get(key)
             if pending is None:
-                future = self._requests[key] = Future()
+                future = Future()
                 ref = f"E{len(self.evidence) + 1}"
+                self._requests[key] = (future, ref)
                 record = self.evidence[ref] = dict(vendor=vendor, tool=method,
                     args=args, kwargs=kwargs, cutoff=self.day,
                     requested_at=datetime.now(timezone.utc).isoformat())
+            receipts = analyst_receipts.get()
+            if receipts is not None:
+                receipts.add(pending[1] if pending else ref)
         if pending is not None:
-            return pending.result()
+            return pending[0].result()
 
         # Never hold the lock during network calls or while waiting on peers.
         try:

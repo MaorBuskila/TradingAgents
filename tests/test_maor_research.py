@@ -72,7 +72,7 @@ def test_graph(monkeypatch, tmp_path, live, service):
                 return {"messages": [AIMessage(content="", tool_calls=[call])]}
             assert len(messages) == 3 and messages[-1].tool_call_id == role
             assert messages[-1].content == "[E1] shared article"
-            return {field: role, "messages": [AIMessage(content=role)]}
+            return {field: role + " [E1]", "messages": [AIMessage(content=role)]}
         return lambda _: step
 
     monkeypatch.setattr(setup, "create_news_analyst", analyst("news", "news_report"))
@@ -82,9 +82,11 @@ def test_graph(monkeypatch, tmp_path, live, service):
 
     def factory(name):
         def step(state):
-            assert state["news_report"] == "news" and state["sentiment_report"] == "social"
+            assert state["news_report"] == "news [E1]" and state["sentiment_report"] == "social [E1]"
             assert len(state["messages"]) == 1
             order.append(name)
+            label = name.split("_")[0].title() if name.endswith(("debator", "researcher")) else name.replace("_", " ").title()
+            setup.audit(label, {"E1"}, "Supported [E1]")
             if name in ("bull_researcher", "bear_researcher"):
                 debate = state["investment_debate_state"]
                 return {"investment_debate_state": dict(debate, count=debate["count"]+1,

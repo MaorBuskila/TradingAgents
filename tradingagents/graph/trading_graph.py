@@ -249,8 +249,11 @@ class TradingAgentsGraph:
         if updates:
             self.memory_log.batch_update_with_outcomes(updates)
 
-    def propagate(self, company_name, trade_date, *, on_chunk=None, callbacks=None):
+    def propagate(self, company_name, trade_date, *, on_chunk=None, callbacks=None, price_check=None):
         with research_run(trade_date, self.config) as run:
+            run.symbol = company_name
+            if price_check:
+                run.price_check = {k: price_check.get(k) for k in ("symbol", "day", "verified", "sources")}
             run.on_chunk = on_chunk
             run.callbacks = callbacks
             return self._propagate(company_name, run.day)
@@ -299,6 +302,10 @@ class TradingAgentsGraph:
         # Initialize state — inject memory log context for PM.
         run = current_run.get()
         past_context = "" if run.replay else self.memory_log.get_past_context(company_name)
+        # Run-local evidence numbers in old lessons are not current citations.
+        if isinstance(past_context, str):
+            import re
+            past_context = re.sub(r"\[E(\d+)\]", r"[prior-E\1]", past_context)
         init_agent_state = self.propagator.create_initial_state(
             company_name, trade_date, past_context=past_context
         )
@@ -334,7 +341,7 @@ class TradingAgentsGraph:
         self._log_state(trade_date, final_state)
 
         # Store decision for deferred reflection on the next same-ticker run.
-        if not run.replay:
+        if not run.replay and decision != "Wait":
             self.memory_log.store_decision(
                 ticker=company_name,
                 trade_date=trade_date,
@@ -400,6 +407,9 @@ class TradingAgentsGraph:
                 "requested": {k: self.config.get(k) for k in requested},
                 "optimizer": {k: v for k, v in final_state.items() if k.startswith("rsi_")},
                 "evidence": run.evidence,
+                "price_check": run.price_check,
+                "role_audit": run.audit,
+                "wait_reasons": run.wait_reasons,
                 "state": self.log_states_dict[str(trade_date)],
             }
             with (directory / f"run_{run.id}.json").open("x", encoding="utf-8") as f:

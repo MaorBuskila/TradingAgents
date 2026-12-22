@@ -22,29 +22,20 @@ RATINGS_5_TIER: Tuple[str, ...] = (
 
 _RATING_SET = {r.lower() for r in RATINGS_5_TIER}
 
-# Matches "Rating: X" / "rating - X" / "Rating: **X**" — tolerates markdown
-# bold wrappers and either a colon or hyphen separator.
-_RATING_LABEL_RE = re.compile(r"rating.*?[:\-][\s*]*(\w+)", re.IGNORECASE)
+# An abstention is a workflow outcome outside the five investment ratings.
+_LABEL = re.compile(r"^\s*(?:\d+\.\s*|[-#*]+\s*)?rating\s*[:\-]\s*(.*)$", re.I)
+_VALUES = _RATING_SET | {"wait"}
 
 
-def parse_rating(text: str, default: str = "Hold") -> str:
-    """Heuristically extract a 5-tier rating from prose text.
-
-    Two-pass strategy:
-    1. Look for an explicit "Rating: X" label (tolerant of markdown bold).
-    2. Fall back to the first 5-tier rating word found anywhere in the text.
-
-    Returns a Title-cased rating string, or ``default`` if no rating word appears.
-    """
-    for line in text.splitlines():
-        m = _RATING_LABEL_RE.search(line)
-        if m and m.group(1).lower() in _RATING_SET:
-            return m.group(1).capitalize()
-
-    for line in text.splitlines():
-        for word in line.lower().split():
-            clean = word.strip("*:.,")
-            if clean in _RATING_SET:
-                return clean.capitalize()
-
+def parse_rating(text: str, default: str = "Wait") -> str:
+    """Accept a single explicit rating or a bare canonical value."""
+    if not isinstance(text, str) or not text.strip():
+        return default
+    lines = text.replace("*", "").strip().splitlines()
+    labels = [m[1].strip().lower() for line in lines if (m := _LABEL.match(line))]
+    if len(labels) > 1:
+        return "Wait"
+    value = labels[0] if labels else text.replace("*", "").strip().lower()
+    if value in _VALUES:
+        return value.title()
     return default

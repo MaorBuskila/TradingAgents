@@ -1,0 +1,54 @@
+"""Run the native graph in isolation, with real model and data clients.
+
+Explicit invocation may incur provider charges. A validated Wait is not a
+successful investment decision. Exit 2 denotes a completed but withheld run.
+"""
+import argparse
+import json
+from pathlib import Path
+from tempfile import mkdtemp
+
+from tradingagents.dataflows import rsi_cache
+from tradingagents.dataflows.research_run import today
+from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents.graph.trading_graph import TradingAgentsGraph
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("symbol")
+    parser.add_argument("--day", default=today())
+    parser.add_argument("--provider", default=DEFAULT_CONFIG["llm_provider"])
+    parser.add_argument("--quick")
+    parser.add_argument("--deep")
+    parser.add_argument("--price-check", type=Path,
+                        help="Trusted JSON reconciliation: symbol, day, verified, sources")
+    args = parser.parse_args()
+    check = json.loads(args.price_check.read_text()) if args.price_check else None
+    folder = Path(mkdtemp(prefix="maor-verification-"))
+    cfg = dict(DEFAULT_CONFIG, results_dir=str(folder), data_cache_dir=str(folder),
+               memory_log_path=None, checkpoint_enabled=False, rsi_force_reoptimize=True,
+               llm_provider=args.provider, quick_think_llm=args.quick or DEFAULT_CONFIG["quick_think_llm"],
+               deep_think_llm=args.deep or DEFAULT_CONFIG["deep_think_llm"])
+    original = rsi_cache._DB_PATH
+    try:
+        rsi_cache._DB_PATH = folder / "rsi.db"
+        graph = TradingAgentsGraph(config=cfg)
+        state, decision = graph.propagate(args.symbol.upper(), args.day, price_check=check)
+    finally:
+        rsi_cache._DB_PATH = original
+
+    path, = folder.rglob("run_*.json")
+    log = json.loads(path.read_text(encoding="utf-8"))
+    latest, = folder.rglob("full_states_log_*.json")
+    if (log["decision"] != decision or log["state"] != json.loads(latest.read_text(encoding="utf-8"))
+            or state["final_trade_decision"] != log["state"]["final_trade_decision"]
+            or len({a["role"] for a in log["role_audit"]}) != 12):
+        raise RuntimeError("Incomplete role audit or inconsistent run logs")
+    print(json.dumps({"path": str(path), "decision": decision, "reasons": log["wait_reasons"],
+                      "role_calls": len(log["role_audit"]), "evidence": len(log["evidence"])}))
+    return 2 if decision == "Wait" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -19,6 +19,7 @@ all three agents log the same warnings when fallback fires.
 from __future__ import annotations
 
 import logging
+from .evidence import audit, instruct, references
 from typing import Any, Callable, Optional, TypeVar
 
 from pydantic import BaseModel
@@ -59,15 +60,18 @@ def invoke_structured_or_freetext(
     shape). The same value is forwarded to the free-text path so the
     fallback sees the same input the structured call did.
     """
+    prompt = instruct(prompt)
     if structured_llm is not None:
         try:
             result = structured_llm.invoke(prompt)
-            return render(result)
+            rendered = render(result)
         except Exception as exc:
             logger.warning(
                 "%s: structured-output invocation failed (%s); retrying once as free text",
                 agent_name, exc,
             )
 
+        else:
+            return audit(agent_name, references(prompt), rendered)
     response = plain_llm.invoke(prompt)
-    return response.content
+    return audit(agent_name, references(prompt), response.content)

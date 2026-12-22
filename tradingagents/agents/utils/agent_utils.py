@@ -23,7 +23,7 @@ from tradingagents.agents.utils.news_data_tools import (
 def get_language_instruction() -> str:
     """Return a prompt instruction for the configured output language.
 
-    Returns empty string when English (default), so no extra tokens are used.
+    Include evidence requirements during a research run.
     Only applied to user-facing agents (analysts, portfolio manager).
     Internal debate agents stay in English for reasoning quality.
     """
@@ -32,7 +32,7 @@ def get_language_instruction() -> str:
     from tradingagents.dataflows.research_run import current_run
     instruction = ""
     if current_run.get():
-        instruction = (" Preserve supplied [E#] evidence references for factual claims."
+        instruction = (" Cite at least one successful [E#] from your own inputs. For market analysis cite get_stock_data through the analysis day."
                        " Report unavailable inputs as gaps. Never invent references.")
     if lang.strip().lower() != "english":
         instruction += f" Write your entire response in {lang}."

@@ -257,6 +257,7 @@ class AnalysisRunner:
         final_state, decision = graph.propagate(
             self.selections["ticker"], self.selections["analysis_date"],
             on_chunk=on_chunk, callbacks=self.callbacks,
+            price_check=self.selections.get("price_check"),
         )
 
         for agent in self.agent_status:

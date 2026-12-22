@@ -170,10 +170,10 @@ class TestTradingMemoryLogCore:
         log.store_decision("AAPL", "2026-01-11", DECISION_OVERWEIGHT)
         assert log.load_entries()[0]["rating"] == "Overweight"
 
-    def test_rating_fallback_hold(self, tmp_path):
+    def test_missing_rating_does_not_create_a_trade(self, tmp_path):
         log = make_log(tmp_path)
         log.store_decision("MSFT", "2026-01-12", DECISION_NO_RATING)
-        assert log.load_entries()[0]["rating"] == "Hold"
+        assert log.load_entries() == []
 
     def test_rating_priority_over_prose(self, tmp_path):
         """'Rating: X' label wins even when an opposing rating word appears earlier in prose."""
@@ -219,7 +219,7 @@ class TestTradingMemoryLogCore:
         log = make_log(tmp_path)
         log.store_decision("NVDA", "2026-01-10", DECISION_BUY)
         log.store_decision("AAPL", "2026-01-11", DECISION_OVERWEIGHT)
-        log.store_decision("MSFT", "2026-01-12", DECISION_NO_RATING)
+        log.store_decision("MSFT", "2026-01-12", DECISION_SELL)
         entries = log.load_entries()
         assert len(entries) == 3
         assert [e["ticker"] for e in entries] == ["NVDA", "AAPL", "MSFT"]

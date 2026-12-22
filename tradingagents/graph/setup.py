@@ -2,7 +2,8 @@
 
 from typing import Any, Dict, Optional
 from langchain_core.runnables import RunnableConfig
-from tradingagents.dataflows.research_run import current_run
+from tradingagents.dataflows.research_run import current_run, analyst_receipts
+from tradingagents.agents.utils.evidence import audit, guarded_manager, references
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -88,7 +89,7 @@ class GraphSetup:
         workflow.add_node("Aggressive Analyst", aggressive_analyst)
         workflow.add_node("Neutral Analyst", neutral_analyst)
         workflow.add_node("Conservative Analyst", conservative_analyst)
-        workflow.add_node("Portfolio Manager", portfolio_manager_node)
+        workflow.add_node("Portfolio Manager", guarded_manager(portfolio_manager_node, selected_analysts))
 
         workflow.add_edge(START, "RSI Optimizer")
         for name in names:
@@ -160,12 +161,17 @@ class GraphSetup:
 
         def collect(state: AgentState, config: RunnableConfig):
             initial = dict(state, messages=[("human", state["company_of_interest"])])
-            result = graph.invoke(initial, config=config)
+            receipts = set()
+            token = analyst_receipts.set(receipts)
+            try:
+                result = graph.invoke(initial, config=config)
+            finally:
+                analyst_receipts.reset(token)
             run = current_run.get()
             if run is not None and run.on_chunk:
                 run.messages.put(result["messages"][1:])
-            if not result.get(field):
-                raise ValueError(f"Missing report from {role}")
-            return {field: result[field]}
+            delivered = {ref for message in result["messages"] if message.type == "tool"
+                         for ref in references(message.content)}
+            return {field: audit(role, receipts & delivered, result.get(field) or "")}
 
         return collect

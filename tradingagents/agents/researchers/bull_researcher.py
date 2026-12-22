@@ -31,9 +31,10 @@ Last bear argument: {current_response}
 Use this information to deliver a compelling bull argument, refute the bear's concerns, and engage in a dynamic debate that demonstrates the strengths of the bull position.
 """
 
-        response = llm.invoke(prompt)
+        from tradingagents.agents.utils.evidence import checked_argument
+        content = checked_argument(llm, "Bull", prompt)
 
-        argument = f"Bull Analyst: {response.content}"
+        argument = f"Bull Analyst: {content}"
 
         new_investment_debate_state = {
             "history": history + "\n" + argument,
