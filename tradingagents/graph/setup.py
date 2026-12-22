@@ -56,17 +56,22 @@ class GraphSetup:
             "fundamentals": create_fundamentals_analyst,
         }
 
+        from .chat_bridge import ChatBridge
+
+        def model(role, base):
+            return base.for_role(role) if isinstance(base, ChatBridge) else base
+
         # Create researcher and manager nodes
-        bull_researcher_node = create_bull_researcher(self.quick_thinking_llm)
-        bear_researcher_node = create_bear_researcher(self.quick_thinking_llm)
-        research_manager_node = create_research_manager(self.deep_thinking_llm)
-        trader_node = create_trader(self.quick_thinking_llm)
+        bull_researcher_node = create_bull_researcher(model("bull", self.quick_thinking_llm))
+        bear_researcher_node = create_bear_researcher(model("bear", self.quick_thinking_llm))
+        research_manager_node = create_research_manager(model("research_manager", self.deep_thinking_llm))
+        trader_node = create_trader(model("trader", self.quick_thinking_llm))
 
         # Create risk analysis nodes
-        aggressive_analyst = create_aggressive_debator(self.quick_thinking_llm)
-        neutral_analyst = create_neutral_debator(self.quick_thinking_llm)
-        conservative_analyst = create_conservative_debator(self.quick_thinking_llm)
-        portfolio_manager_node = create_portfolio_manager(self.deep_thinking_llm)
+        aggressive_analyst = create_aggressive_debator(model("aggressive", self.quick_thinking_llm))
+        neutral_analyst = create_neutral_debator(model("neutral", self.quick_thinking_llm))
+        conservative_analyst = create_conservative_debator(model("conservative", self.quick_thinking_llm))
+        portfolio_manager_node = create_portfolio_manager(model("portfolio_manager", self.deep_thinking_llm))
 
         # Create workflow
         workflow = StateGraph(AgentState)
@@ -77,7 +82,7 @@ class GraphSetup:
         names = []
         for role in dict.fromkeys(selected_analysts):
             name = f"{role.capitalize()} Analyst"
-            analyst = factories[role](self.quick_thinking_llm)
+            analyst = factories[role](model(role, self.quick_thinking_llm))
             workflow.add_node(name, self._isolated(role, analyst))
             names.append(name)
 

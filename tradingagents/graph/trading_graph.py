@@ -58,6 +58,7 @@ class TradingAgentsGraph:
         debug=False,
         config: Dict[str, Any] = None,
         callbacks: Optional[List] = None,
+        *, chat_bridge=None,
     ):
         """Initialize the trading agents graph and components.
 
@@ -79,29 +80,36 @@ class TradingAgentsGraph:
         os.makedirs(self.config["data_cache_dir"], exist_ok=True)
         os.makedirs(self.config["results_dir"], exist_ok=True)
 
-        # Initialize LLMs with provider-specific thinking configuration
-        llm_kwargs = self._get_provider_kwargs()
+        if chat_bridge is not None:
+            # A fresh isolated run must never trigger live memory reflection.
+            self.config = dict(self.config, memory_log_path=None, checkpoint_enabled=False,
+                               llm_provider="chatgpt-workspace", quick_think_llm="delegated",
+                               deep_think_llm="delegated")
+            self.quick_thinking_llm = self.deep_thinking_llm = chat_bridge
+        else:
+            # Initialize LLMs with provider-specific thinking configuration
+            llm_kwargs = self._get_provider_kwargs()
 
-        # Add callbacks to kwargs if provided (passed to LLM constructor)
-        if self.callbacks:
-            llm_kwargs["callbacks"] = self.callbacks
+            # Add callbacks to kwargs if provided (passed to LLM constructor)
+            if self.callbacks:
+                llm_kwargs["callbacks"] = self.callbacks
 
-        deep_client = create_llm_client(
-            provider=self.config["llm_provider"],
-            model=self.config["deep_think_llm"],
-            base_url=self.config.get("backend_url"),
-            **llm_kwargs,
-        )
-        quick_client = create_llm_client(
-            provider=self.config["llm_provider"],
-            model=self.config["quick_think_llm"],
-            base_url=self.config.get("backend_url"),
-            **llm_kwargs,
-        )
+            deep_client = create_llm_client(
+                provider=self.config["llm_provider"],
+                model=self.config["deep_think_llm"],
+                base_url=self.config.get("backend_url"),
+                **llm_kwargs,
+            )
+            quick_client = create_llm_client(
+                provider=self.config["llm_provider"],
+                model=self.config["quick_think_llm"],
+                base_url=self.config.get("backend_url"),
+                **llm_kwargs,
+            )
 
-        self.deep_thinking_llm = deep_client.get_llm()
-        self.quick_thinking_llm = quick_client.get_llm()
-        
+            self.deep_thinking_llm = deep_client.get_llm()
+            self.quick_thinking_llm = quick_client.get_llm()
+
         self.memory_log = TradingMemoryLog(self.config)
 
         # Create tool nodes

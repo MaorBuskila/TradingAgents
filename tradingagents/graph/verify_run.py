@@ -18,6 +18,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("symbol")
     parser.add_argument("--day", default=today())
+    parser.add_argument("--chat-queue", type=Path,
+                        help="Use a new workspace queue for delegated ChatGPT roles instead of provider clients")
     parser.add_argument("--provider", default=DEFAULT_CONFIG["llm_provider"])
     parser.add_argument("--quick")
     parser.add_argument("--deep")
@@ -33,7 +35,11 @@ def main():
     original = rsi_cache._DB_PATH
     try:
         rsi_cache._DB_PATH = folder / "rsi.db"
-        graph = TradingAgentsGraph(config=cfg)
+        bridge = None
+        if args.chat_queue:
+            from .chat_bridge import ChatBridge
+            bridge = ChatBridge(args.chat_queue)
+        graph = TradingAgentsGraph(config=cfg, chat_bridge=bridge)
         state, decision = graph.propagate(args.symbol.upper(), args.day, price_check=check)
     finally:
         rsi_cache._DB_PATH = original
