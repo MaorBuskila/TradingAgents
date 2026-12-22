@@ -19,6 +19,7 @@ from tradingagents.llm_clients.factory import provider_kwargs_for_provider
 from tradingagents.agents import *
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.agents.utils.memory import TradingMemoryLog
+from tradingagents.dataflows.research_run import current_run, research_run
 from tradingagents.dataflows.utils import safe_ticker_component
 from tradingagents.agents.utils.agent_states import (
     AgentState,
@@ -66,6 +67,7 @@ class TradingAgentsGraph:
             config: Configuration dictionary. If None, uses default config
             callbacks: Optional list of callback handlers (e.g., for tracking LLM/tool stats)
         """
+        self.selected_analysts = list(selected_analysts)
         self.debug = debug
         self.config = config or DEFAULT_CONFIG
         self.callbacks = callbacks or []
@@ -247,7 +249,13 @@ class TradingAgentsGraph:
         if updates:
             self.memory_log.batch_update_with_outcomes(updates)
 
-    def propagate(self, company_name, trade_date):
+    def propagate(self, company_name, trade_date, *, on_chunk=None, callbacks=None):
+        with research_run(trade_date, self.config) as run:
+            run.on_chunk = on_chunk
+            run.callbacks = callbacks
+            return self._propagate(company_name, run.day)
+
+    def _propagate(self, company_name, trade_date):
         """Run the trading agents graph for a company on a specific date.
 
         When ``checkpoint_enabled`` is set in config, the graph is recompiled
@@ -257,10 +265,11 @@ class TradingAgentsGraph:
         self.ticker = company_name
 
         # Resolve any pending memory-log entries for this ticker before the pipeline runs.
-        self._resolve_pending_entries(company_name)
+        if not current_run.get().replay:
+            self._resolve_pending_entries(company_name)
 
-        # Recompile with a checkpointer if the user opted in.
-        if self.config.get("checkpoint_enabled"):
+        # A replay must never resume state from a live run of the same day.
+        if self.config.get("checkpoint_enabled") and not current_run.get().replay:
             self._checkpointer_ctx = get_checkpointer(
                 self.config["data_cache_dir"], company_name
             )
@@ -288,29 +297,36 @@ class TradingAgentsGraph:
     def _run_graph(self, company_name, trade_date):
         """Execute the graph and write the resulting state to disk and memory log."""
         # Initialize state — inject memory log context for PM.
-        past_context = self.memory_log.get_past_context(company_name)
+        run = current_run.get()
+        past_context = "" if run.replay else self.memory_log.get_past_context(company_name)
         init_agent_state = self.propagator.create_initial_state(
             company_name, trade_date, past_context=past_context
         )
-        args = self.propagator.get_graph_args()
+        args = self.propagator.get_graph_args(callbacks=run.callbacks)
 
         # Inject thread_id so same ticker+date resumes, different date starts fresh.
-        if self.config.get("checkpoint_enabled"):
+        if self.config.get("checkpoint_enabled") and not current_run.get().replay:
             tid = thread_id(company_name, str(trade_date))
             args.setdefault("config", {}).setdefault("configurable", {})["thread_id"] = tid
 
-        if self.debug:
-            trace = []
+        if self.debug or run.on_chunk:
+            final_state = None
             for chunk in self.graph.stream(init_agent_state, **args):
-                if len(chunk["messages"]) == 0:
-                    pass
-                else:
+                if run.on_chunk:
+                    while not run.messages.empty():
+                        for message in run.messages.get():
+                            run.on_chunk({"messages": [message]})
+                    run.on_chunk(chunk)
+                elif chunk.get("messages"):
                     chunk["messages"][-1].pretty_print()
-                    trace.append(chunk)
-            final_state = trace[-1]
+                final_state = chunk
+            if final_state is None:
+                raise RuntimeError("Graph produced no state")
         else:
             final_state = self.graph.invoke(init_agent_state, **args)
 
+        decision = self.process_signal(final_state["final_trade_decision"])
+        run.decision = decision
         # Store current state for reflection.
         self.curr_state = final_state
 
@@ -318,19 +334,20 @@ class TradingAgentsGraph:
         self._log_state(trade_date, final_state)
 
         # Store decision for deferred reflection on the next same-ticker run.
-        self.memory_log.store_decision(
-            ticker=company_name,
-            trade_date=trade_date,
-            final_trade_decision=final_state["final_trade_decision"],
-        )
+        if not run.replay:
+            self.memory_log.store_decision(
+                ticker=company_name,
+                trade_date=trade_date,
+                final_trade_decision=final_state["final_trade_decision"],
+            )
 
         # Clear checkpoint on successful completion to avoid stale state.
-        if self.config.get("checkpoint_enabled"):
+        if self.config.get("checkpoint_enabled") and not current_run.get().replay:
             clear_checkpoint(
                 self.config["data_cache_dir"], company_name, str(trade_date)
             )
 
-        return final_state, self.process_signal(final_state["final_trade_decision"])
+        return final_state, decision
 
     def _log_state(self, trade_date, final_state):
         """Log the final state to a JSON file."""
@@ -370,6 +387,23 @@ class TradingAgentsGraph:
         directory = Path(self.config["results_dir"]) / safe_ticker / "TradingAgentsStrategy_logs"
         directory.mkdir(parents=True, exist_ok=True)
 
+        run = current_run.get()
+        if run is not None:
+            requested = ("llm_provider", "quick_think_llm", "deep_think_llm",
+                         "max_debate_rounds", "max_risk_discuss_rounds")
+            artifact = {
+                "id": run.id, "ticker": self.ticker, "cutoff": run.day,
+                "started_at": run.started, "replay": run.replay,
+                "completed_at": datetime.now().astimezone().isoformat(),
+                "decision": run.decision,
+                "analysts": self.selected_analysts,
+                "requested": {k: self.config.get(k) for k in requested},
+                "optimizer": {k: v for k, v in final_state.items() if k.startswith("rsi_")},
+                "evidence": run.evidence,
+                "state": self.log_states_dict[str(trade_date)],
+            }
+            with (directory / f"run_{run.id}.json").open("x", encoding="utf-8") as f:
+                json.dump(artifact, f, ensure_ascii=False, default=str)
         log_path = directory / f"full_states_log_{trade_date}.json"
         with open(log_path, "w", encoding="utf-8") as f:
             json.dump(self.log_states_dict[str(trade_date)], f, indent=4)

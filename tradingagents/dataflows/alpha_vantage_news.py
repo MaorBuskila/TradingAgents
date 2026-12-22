@@ -1,3 +1,6 @@
+import json
+from datetime import datetime, timedelta, timezone
+from .research_run import NY, current_run
 from .alpha_vantage_common import _make_api_request, format_datetime_for_api
 
 def get_news(ticker, start_date, end_date) -> dict[str, str] | str:
@@ -20,7 +23,7 @@ def get_news(ticker, start_date, end_date) -> dict[str, str] | str:
         "time_to": format_datetime_for_api(end_date),
     }
 
-    return _make_api_request("NEWS_SENTIMENT", params)
+    return _dated_feed(params, start_date, end_date)
 
 def get_global_news(curr_date, look_back_days: int = 7, limit: int = 50) -> dict[str, str] | str:
     """Returns global market news & sentiment data without ticker-specific filtering.
@@ -35,7 +38,6 @@ def get_global_news(curr_date, look_back_days: int = 7, limit: int = 50) -> dict
     Returns:
         Dictionary containing global news sentiment data or JSON string.
     """
-    from datetime import datetime, timedelta
 
     # Calculate start date
     curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
@@ -49,7 +51,7 @@ def get_global_news(curr_date, look_back_days: int = 7, limit: int = 50) -> dict
         "limit": str(limit),
     }
 
-    return _make_api_request("NEWS_SENTIMENT", params)
+    return _dated_feed(params, start_date, curr_date)
 
 
 def get_insider_transactions(symbol: str) -> dict[str, str] | str:
@@ -69,3 +71,26 @@ def get_insider_transactions(symbol: str) -> dict[str, str] | str:
     }
 
     return _make_api_request("INSIDER_TRANSACTIONS", params)
+def _dated_feed(params, start, end):
+    raw = _make_api_request("NEWS_SENTIMENT", params)
+    if current_run.get() is None:
+        return raw
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        feed = data["feed"]
+    except (ValueError, KeyError, TypeError):
+        return "Unavailable: cannot verify news dates"
+    if not isinstance(feed, list):
+        return "Unavailable: invalid feed"
+    dated = []
+    for article in feed:
+        try:
+            stamp = datetime.strptime(article["time_published"], "%Y%m%dT%H%M%S")
+        except (ValueError, KeyError, TypeError):
+            continue
+        day = stamp.replace(tzinfo=timezone.utc).astimezone(NY).date().isoformat()
+        if start <= day <= end:
+            dated.append(article)
+    if not dated:
+        return "Unavailable: no dated news in range"
+    return json.dumps({"items": str(len(dated)), "feed": dated})

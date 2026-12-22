@@ -727,7 +727,7 @@ class TestLegacyRemoval:
         with pytest.raises(TypeError):
             create_portfolio_manager(mock_llm, memory=MagicMock())
 
-    def test_full_pipeline_no_regression(self, tmp_path):
+    def test_full_pipeline_no_regression(self, tmp_path, monkeypatch):
         """propagate() completes and stores the decision after the redesign."""
         import functools
 
@@ -766,6 +766,8 @@ class TestLegacyRemoval:
         mock_graph._run_graph = functools.partial(
             TradingAgentsGraph._run_graph, mock_graph
         )
+        monkeypatch.setattr("tradingagents.dataflows.research_run.today", lambda: "2026-01-10")
+        mock_graph._propagate = functools.partial(TradingAgentsGraph._propagate, mock_graph)
         TradingAgentsGraph.propagate(mock_graph, "NVDA", "2026-01-10")
         entries = mock_graph.memory_log.load_entries()
         assert len(entries) == 1

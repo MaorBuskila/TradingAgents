@@ -150,11 +150,10 @@ class AnalysisRunner:
 
             if has_report:
                 self._update_agent_status(agent_name, "completed")
-            elif not found_active:
+            else:
                 self._update_agent_status(agent_name, "in_progress")
                 found_active = True
-            else:
-                self._update_agent_status(agent_name, "pending")
+
 
         if not found_active and self.selected_analyst_keys:
             if self.agent_status.get("Bull Researcher") == "pending":
@@ -175,17 +174,11 @@ class AnalysisRunner:
         graph = TradingAgentsGraph(
             self.selected_analyst_keys,
             config=config,
-            debug=True,
+            debug=False,
             callbacks=self.callbacks,
         )
 
-        init_agent_state = graph.propagator.create_initial_state(
-            self.selections["ticker"], self.selections["analysis_date"]
-        )
-        args = graph.propagator.get_graph_args(callbacks=self.callbacks)
-
-        trace = []
-        for chunk in graph.graph.stream(init_agent_state, **args):
+        def on_chunk(chunk):
             if len(chunk["messages"]) > 0:
                 last_message = chunk["messages"][-1]
                 msg_id = getattr(last_message, "id", None)
@@ -261,10 +254,10 @@ class AnalysisRunner:
                         self._update_agent_status("Neutral Analyst", "completed")
                         self._update_agent_status("Portfolio Manager", "completed")
 
-            trace.append(chunk)
-
-        final_state = trace[-1] if trace else {}
-        decision = graph.process_signal(final_state.get("final_trade_decision", "")) if "final_trade_decision" in final_state else None
+        final_state, decision = graph.propagate(
+            self.selections["ticker"], self.selections["analysis_date"],
+            on_chunk=on_chunk, callbacks=self.callbacks,
+        )
 
         for agent in self.agent_status:
             self._update_agent_status(agent, "completed")

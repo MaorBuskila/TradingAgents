@@ -24,6 +24,10 @@ def get_config() -> Dict:
     """Get the current configuration."""
     if _config is None:
         initialize_config()
+    from .research_run import current_run
+    run = current_run.get()
+    if run is not None:
+        return {**default_config.DEFAULT_CONFIG, **run.config}
     return _config.copy()
 
 

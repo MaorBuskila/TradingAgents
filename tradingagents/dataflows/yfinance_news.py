@@ -2,6 +2,7 @@
 
 import yfinance as yf
 from datetime import datetime
+from .research_run import current_run, NY
 from dateutil.relativedelta import relativedelta
 
 from .stockstats_utils import yf_retry
@@ -38,13 +39,18 @@ def _extract_article_data(article: dict) -> dict:
             "pub_date": pub_date,
         }
     else:
-        # Fallback for flat structure
+        published = None
+        if current_run.get() and article.get("providerPublishTime"):
+            try:
+                published = datetime.fromtimestamp(article["providerPublishTime"], NY)
+            except (TypeError, ValueError, OSError, OverflowError):
+                pass
         return {
             "title": article.get("title", "No title"),
             "summary": article.get("summary", ""),
             "publisher": article.get("publisher", "Unknown"),
             "link": article.get("link", ""),
-            "pub_date": None,
+            "pub_date": published,
         }
 
 
@@ -69,7 +75,9 @@ def get_news_yfinance_structured(
 
         for article in news:
             data = _extract_article_data(article)
-            if data["pub_date"]:
+            if current_run.get() and not _published(data, start_dt, end_dt):
+                continue
+            if not current_run.get() and data["pub_date"]:
                 pub_naive = data["pub_date"].replace(tzinfo=None)
                 if not (start_dt <= pub_naive <= end_dt + relativedelta(days=1)):
                     continue
@@ -120,7 +128,9 @@ def get_news_yfinance(
             data = _extract_article_data(article)
 
             # Filter by date if publish time is available
-            if data["pub_date"]:
+            if current_run.get() and not _published(data, start_dt, end_dt):
+                continue
+            if not current_run.get() and data["pub_date"]:
                 pub_date_naive = data["pub_date"].replace(tzinfo=None)
                 if not (start_dt <= pub_date_naive <= end_dt + relativedelta(days=1)):
                     continue
@@ -204,11 +214,13 @@ def get_global_news_yfinance(
 
         news_str = ""
         for article in all_news[:limit]:
+            if current_run.get() and not _published(_extract_article_data(article), start_dt, curr_dt):
+                continue
             # Handle both flat and nested structures
             if "content" in article:
                 data = _extract_article_data(article)
                 # Skip articles published after curr_date (look-ahead guard)
-                if data.get("pub_date"):
+                if not current_run.get() and data.get("pub_date"):
                     pub_naive = data["pub_date"].replace(tzinfo=None) if hasattr(data["pub_date"], "replace") else data["pub_date"]
                     if pub_naive > curr_dt + relativedelta(days=1):
                         continue
@@ -229,7 +241,13 @@ def get_global_news_yfinance(
                 news_str += f"Link: {link}\n"
             news_str += "\n"
 
+        if current_run.get() and not news_str:
+            return f"Unavailable: no dated global news for {curr_date}"
         return f"## Global Market News, from {start_date} to {curr_date}:\n\n{news_str}"
 
     except Exception as e:
         return f"Error fetching global news: {str(e)}"
+
+def _published(data, start, end):
+    stamp = data.get("pub_date")
+    return stamp and stamp.tzinfo and start.date() <= stamp.astimezone(NY).date() <= end.date()

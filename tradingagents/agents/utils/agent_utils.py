@@ -29,9 +29,14 @@ def get_language_instruction() -> str:
     """
     from tradingagents.dataflows.config import get_config
     lang = get_config().get("output_language", "English")
-    if lang.strip().lower() == "english":
-        return ""
-    return f" Write your entire response in {lang}."
+    from tradingagents.dataflows.research_run import current_run
+    instruction = ""
+    if current_run.get():
+        instruction = (" Preserve supplied [E#] evidence references for factual claims."
+                       " Report unavailable inputs as gaps. Never invent references.")
+    if lang.strip().lower() != "english":
+        instruction += f" Write your entire response in {lang}."
+    return instruction
 
 
 def build_instrument_context(ticker: str) -> str:
