@@ -210,7 +210,7 @@ def route_to_vendor(method: str, *args, **kwargs):
     from functools import partial
     run = current_run.get()
     if run is not None and run.inputs is not None:
-        return run.fetch("nvda_inputs", method, partial(run.inputs.tool, method), *args, **kwargs)
+        return run.fetch(getattr(run.inputs, "vendor", "nvda_inputs"), method, partial(run.inputs.tool, method), *args, **kwargs)
     category = get_category_for_method(method)
     vendor_config = get_vendor(category, method)
     primary_vendors = [v.strip() for v in vendor_config.split(',')]

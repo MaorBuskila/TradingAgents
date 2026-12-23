@@ -262,11 +262,22 @@ class TradingAgentsGraph:
             run.symbol = company_name
             if inputs is not None:
                 from tradingagents.dataflows.nvda_inputs import NvdaInputs
-                if (not isinstance(inputs, NvdaInputs) or inputs.day != run.day
-                        or company_name != "NVDA" or price_check is not None
+                if isinstance(inputs, NvdaInputs):
+                    err = "Use matching, isolated NVDA verification inputs"
+                    expected_symbol = "NVDA"
+                else:
+                    from tradingagents.dataflows.dq_inputs import QualityInputs
+                    if not isinstance(inputs, QualityInputs):
+                        raise ValueError("Unknown verification inputs")
+                    expected_symbol = inputs.symbol
+                    err = "Use matching, isolated quality verification inputs"
+                    if Path(self.config["results_dir"]).resolve() != inputs.folder:
+                        raise ValueError("Use isolated quality results")
+                if (inputs.day != run.day
+                        or company_name != expected_symbol or price_check is not None
                         or Path(self.config["data_cache_dir"]).resolve() != inputs.folder
                         or self.config.get("checkpoint_enabled") or self.config.get("memory_log_path")):
-                    raise ValueError("Use matching, isolated NVDA verification inputs")
+                    raise ValueError(err)
                 run.inputs = inputs
                 run.price_check = inputs.check
             elif price_check:

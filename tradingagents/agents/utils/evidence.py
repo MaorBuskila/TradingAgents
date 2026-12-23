@@ -55,7 +55,7 @@ def instruct(prompt):
     if run is None:
         return prompt
     gaps = [item["role"] for item in run.audit if item["reasons"]]
-    note = _INSTRUCTION
+    note = _INSTRUCTION + getattr(run.inputs, "quality_note", "")
     unavailable = sorted(ref for ref in references(prompt)
                          if run.evidence.get(ref, {}).get("status") != "ok")
     if unavailable:
@@ -91,7 +91,7 @@ def guarded_manager(manager, selected):
         run = current_run.get()
         if run is None:
             return result
-        issues = set()
+        issues = set(getattr(run.inputs, "wait_reasons", ()))
         for entry in run.audit:
             issues.update(f"{entry['role']}:{reason}" for reason in entry["reasons"])
         required = set(selected) | {"Bull", "Bear", "Research Manager", "Trader",

@@ -34,6 +34,7 @@ def get_language_instruction() -> str:
     if current_run.get():
         instruction = (" Cite at least one successful [E#] from your own inputs. For market analysis cite get_stock_data through the analysis day."
                        " Report unavailable inputs as gaps. Never invent references.")
+        instruction += getattr(current_run.get().inputs, "quality_note", "")
     if lang.strip().lower() != "english":
         instruction += f" Write your entire response in {lang}."
     return instruction
