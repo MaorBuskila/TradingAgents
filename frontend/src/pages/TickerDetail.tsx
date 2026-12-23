@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import QualityCard from '../components/QualityCard'
 import {
   LineChart,
   Line,
@@ -334,6 +335,8 @@ export default function TickerDetail() {
           </a>
         </div>
       </div>
+
+      <QualityCard ticker={sym} />
 
       {/* ── Signal summary cards ── */}
       <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>

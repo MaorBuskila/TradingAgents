@@ -2,6 +2,7 @@ import { Routes, Route, NavLink } from 'react-router-dom'
 import { PlayCircle, FileText, PieChart, ListOrdered, Video, FlaskConical, Activity, Newspaper, Crosshair, Target, BarChart2 } from 'lucide-react'
 import RunAnalysis from './pages/RunAnalysis'
 import Reports from './pages/Reports'
+import TickerDetail from './pages/TickerDetail'
 import Portfolio from './portfolio'
 import Watchlist from './pages/Watchlist'
 import YouTubeSummary from './pages/YouTubeSummary'
@@ -62,6 +63,7 @@ function App() {
         <Routes>
           <Route path="/" element={<RunAnalysis />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/ticker/:ticker" element={<TickerDetail />} />
           <Route path="/portfolio" element={<Portfolio />} />
           <Route path="/watchlist" element={<Watchlist />} />
           <Route path="/youtube" element={<YouTubeSummary />} />

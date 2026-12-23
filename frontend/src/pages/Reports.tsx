@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import axios from 'axios'
 import { useTabLogger } from '../hooks/useTabLogger'
+import QualityCard from '../components/QualityCard'
 import ReactMarkdown from 'react-markdown'
 import { FileSearch, RefreshCw } from 'lucide-react'
 
@@ -14,9 +15,12 @@ export default function Reports() {
   const [loadingList, setLoadingList] = useState(true)
   const [loadingDoc, setLoadingDoc] = useState(false)
   const [query, setQuery] = useState('')
+  const pendingDoc = useRef<AbortController | null>(null)
+  const selected = reports.find(r => r.id === selectedReport)
 
   useEffect(() => {
     fetchReports()
+    return () => pendingDoc.current?.abort()
   }, [])
 
   const fetchReports = async () => {
@@ -34,19 +38,22 @@ export default function Reports() {
   }
 
   const loadReport = async (id: string) => {
+    pendingDoc.current?.abort()
+    const controller = new AbortController()
+    pendingDoc.current = controller
     setLoadingDoc(true)
-    if (id !== selectedReport) setReportContent('')
     log('action:load-report', { id })
     try {
       log('api:start', { endpoint: `reports/${id}` })
-      const res = await axios.get(`${API_BASE}/reports/${id}`)
+      const res = await axios.get(`${API_BASE}/reports/${id}`, { signal: controller.signal })
+      if (controller.signal.aborted) return
       setReportContent(res.data.content)
       setSelectedReport(id)
       log('api:success')
     } catch (err) {
-      log('api:error', err)
+      if (!controller.signal.aborted) log('api:error', err)
     } finally {
-      setLoadingDoc(false)
+      if (!controller.signal.aborted) setLoadingDoc(false)
     }
   }
 
@@ -71,7 +78,7 @@ export default function Reports() {
       </header>
 
       <div className="reports-layout">
-        <div className="card" style={{ marginBottom: 0, position: 'sticky', top: '1rem' }}>
+        <div className="card report-library-card" style={{ marginBottom: 0 }}>
           <div className="card-header">
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <FileSearch size={20} strokeWidth={2} aria-hidden />
@@ -129,20 +136,23 @@ export default function Reports() {
           </ul>
         </div>
 
-        <div className="card" style={{ marginBottom: 0 }}>
+        <div className="card" style={{ marginBottom: 0, minWidth: 0 }}>
           {selectedReport ? (
             <>
               <div className="card-header">
                 <h2 className="card-title">Report</h2>
                 {loadingDoc && <span className="muted" style={{ fontSize: '0.875rem' }}>Loading…</span>}
               </div>
-              <div className="report-viewport report-prose">
+              <div className="report-viewport">
                 {loadingDoc ? (
                   <p className="muted" style={{ padding: '1rem 0' }}>
                     Loading document…
                   </p>
                 ) : (
-                  <ReactMarkdown>{reportContent}</ReactMarkdown>
+                  <>
+                    {selected && <QualityCard ticker={selected.ticker} day={selected.date} />}
+                    <div className="report-prose"><ReactMarkdown>{reportContent}</ReactMarkdown></div>
+                  </>
                 )}
               </div>
             </>
