@@ -156,13 +156,47 @@ def test_wfo_runs_many_folds_not_single_shot():
     feat_df = feat_full[mask].copy()
     y = labels[mask].astype(int)
 
-    out = _run_wfo(feat_df, y, is_days=p["is_days"], oos_days=p["oos_days"])
+    out = _run_wfo(feat_df, y, is_days=p["is_days"], oos_days=p["oos_days"],
+                   label_horizon=p["label_horizon"])
     assert len(out["slides"]) >= 20, "WFO must produce many folds, not one"
     assert len(out["oos_preds_a"]) == len(out["oos_preds_b"])
-    assert len(out["oos_preds_a"]) >= 400
+    assert len(out["oos_preds_a"]) == len(out["slides"]) * p["oos_days"]
     # Sanity: probabilities in [0, 1]
     assert float(out["oos_preds_a"].min()) >= 0.0
     assert float(out["oos_preds_a"].max()) <= 1.0
+
+
+@pytest.mark.parametrize("horizon,width,remainder", [
+    (10, 20, 0), (10, 20, 19), (20, 20, 0), (10, 5, 2),
+])
+def test_purged_folds_cover_each_validation_row_once(horizon, width, remainder):
+    train, folds = 100, 3
+    first = train + horizon
+    end = first + folds * width
+    n = end + remainder
+    rng = np.random.default_rng(41)
+    feat = pd.DataFrame(rng.normal(size=(n, len(ML_COLS))), columns=ML_COLS)
+    feat["price"] = np.arange(n) + 100.0
+    feat["_forward"] = np.arange(n) / 10000.0
+    labels = pd.Series(rng.integers(0, 2, size=n))
+
+    result = _run_wfo(feat, labels, train, width, label_horizon=horizon)
+    assert result["b_end"] == train
+    assert len(result["slides"]) == folds
+    for i, slide in enumerate(result["slides"]):
+        start = i * width
+        assert (slide["is_start"], slide["is_end"]) == (start, start + train)
+        assert slide["oos_start"] == slide["is_end"] + horizon
+        assert slide["oos_end"] == first + start + width
+    for key in ("oos_preds_a", "oos_preds_b"):
+        assert result[key].shape == (folds * width,)
+        assert np.isfinite(result[key]).all()
+    np.testing.assert_array_equal(result["oos_labels"], labels.iloc[first:end])
+    np.testing.assert_array_equal(result["oos_returns"], feat["_forward"].iloc[first:end])
+
+    with pytest.raises(ValueError, match="Insufficient data for a purged fold"):
+        short = first + width - 1
+        _run_wfo(feat.iloc[:short], labels.iloc[:short], train, width, label_horizon=horizon)
 
 
 def test_features_exclude_sentiment():

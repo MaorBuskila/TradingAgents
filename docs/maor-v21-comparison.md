@@ -26,18 +26,18 @@ Run either profile on its own with --profile recent or --profile long. The summa
 - report.json records input hashes, window widths, the original training output, native end-date predictions and sample limits. Training uses the original two XGBoost classifiers per strategy with a purged walk-forward calibration. Model weights, scaling and thresholds freeze before the first evaluated day. The replay checks its initial prediction against the native one and checks selected feature prefixes for future dependence. v21 receives the same expanding price history. The separate latest calculation refits through the last supplied session and never sets test thresholds.
 - The outcome starts after the signal close. Count a target before a stop using the source's 10-session RSI horizon (+2 ATR, −1 ATR) or 20-session Sniper horizon (+1.5 ATR, −1 ATR). Keep simultaneous touches ambiguous in evaluation. The native training labels test the upper barrier first. Count signal days, including overlapping horizons. No portfolio sizing, friction, execution or independent-trade assumption is made. Archived adjustments may reflect later revisions. Data are historical, without proof of point-in-time availability.
 
-## RSI calibration diagnostic
+## RSI calibration in v22.4.1
 
-In the pinned development code, RSI DT starts validation after the ten-session purge but measures the end from the training boundary. A 20-session step consequently contains only ten test rows. The Sniper loop uses the test boundary. Keep the baseline intact. To measure this single difference, use a disposable copy of the same checkout and change just this expression in tradingagents/quant_ml/optimizers/rsi_dt_optimizer.py.
+In v22.4 (`19abf472bcb53ffb041a720d67cebeabfee7eb58`), RSI DT measured validation end from the training boundary. The ten-session purge consumed half of each 20-session validation slice. With a horizon at least as long as the step, the slice was empty.
 
-```diff
--        oos_end = min(is_end + oos_days, n)
-+        oos_end = min(oos_start + oos_days, n)
-```
+The optimizer now measures both validation bounds after the purge. Each full block has exactly one step of predictions. A partial final block is skipped. At the defaults the last 250 calibration predictions span 250 consecutive eligible rows, down from 490. Both models retain the 85th percentile cutoff rule. The last full block can end before the most recent labeled row.
 
-Run the same command in that disposable copy with --profile long and a separate output directory. Compare the resulting files using the baseline checkout.
+Run a full baseline replay from the v22.4 checkout and the long profile from the corrected checkout with the same engine and input series. Use fresh output directories.
 
 ```sh
+python -m pytest -q tests/test_rsi_dt_optimizer_wfo.py -m "not integration"
+python "$BASELINE/scripts/compare_v21.py" --engine "$V21/lib/market/engine.mjs" --series "$PRIVATE/inputs/series.json" --output "$PRIVATE/replay"
+python scripts/compare_v21.py --engine "$V21/lib/market/engine.mjs" --series "$PRIVATE/inputs/series.json" --output "$PRIVATE/fold_check" --profile long
 python scripts/summarize_v21.py "$PRIVATE/replay" --variant "$PRIVATE/fold_check"
 ```
 

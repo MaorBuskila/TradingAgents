@@ -300,7 +300,7 @@ def _run_wfo(
         is_start = start
         is_end = start + is_days
         oos_start = is_end + label_horizon
-        oos_end = min(is_end + oos_days, n)
+        oos_end = min(oos_start + oos_days, n)
 
         X_tr, y_tr = X[is_start:is_end], y[is_start:is_end]
         X_te, y_te = X[oos_start:oos_end], y[oos_start:oos_end]
