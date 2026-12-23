@@ -6,9 +6,9 @@ import './QualityCard.css'
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 const labels = {
   price: 'Price', history: 'History', actions: 'Corp. actions',
-  sec: 'SEC filings', news: 'News', social: 'Social',
+  sec: 'SEC filings', news: 'News', social: 'Social', macro: 'Macro news',
 }
-const icons = { verified: CircleCheck, partial: CircleMinus, blocked: CircleAlert, conflict: TriangleAlert }
+const icons = { verified: CircleCheck, partial: CircleMinus, warning: TriangleAlert, blocked: CircleAlert, conflict: TriangleAlert }
 
 type QualitySection = {
   id: keyof typeof labels
@@ -22,6 +22,7 @@ type Snapshot = {
   as_of: string
   captured_at: string
   stale: boolean
+  quality?: 'verified' | 'warning' | 'blocked' | null
   gate: 'research_only' | 'wait'
   reasons: string[]
   sections: QualitySection[]
@@ -89,6 +90,9 @@ function QualityRequest({ ticker, day }: Props) {
         <span className="quality-head">
           <span className="quality-title"><ShieldCheck size={18} aria-hidden />{caption}</span>
           <span className={`quality-gate ${result.gate}`}>{result.gate === 'wait' ? 'Wait' : 'Research only'}</span>
+          {result.quality && ['verified', 'warning', 'blocked'].includes(result.quality) && (
+            <span className={`quality-status ${result.quality}`}>{result.quality}</span>
+          )}
           {result.stale && <span className="quality-stale"><Clock3 size={13} aria-hidden />Expired</span>}
         </span>
         <span className="quality-meta">{ticker} · Market session <time dateTime={result.day}>{result.day}</time></span>

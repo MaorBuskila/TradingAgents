@@ -61,7 +61,7 @@
 .quality-grid > span { display: grid; align-content: start; gap: .14rem; font-weight: 600; }
 .quality-status { text-transform: capitalize; font-size: .76rem; font-weight: 600; }
 .quality-status.verified, .quality-status.accepted { color: #63dfbf; }
-.quality-status.partial, .quality-status.unavailable, .quality-issue { color: #f8c475; }
+.quality-status.warning, .quality-status.partial, .quality-status.unavailable, .quality-issue { color: #f8c475; }
 .quality-status.conflict, .quality-status.blocked { color: #ff9c9c; }
 .quality-toggle { margin-top: .75rem; font-size: .76rem; font-weight: 600; }
 .quality-card[open] .quality-toggle svg { transform: rotate(180deg); }
@@ -97,6 +97,19 @@
   .quality-card summary, .quality-body { padding-inline: .8rem; }
   .quality-row { grid-template-columns: minmax(0, 1fr); }
   .quality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Seven coverage sections include macro news. Older cards keep their six-section grid. */
+.quality-grid:has(> span:nth-child(7)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 456px) {
+  .quality-grid:has(> span:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container (min-width: 768px) {
+  .quality-grid:has(> span:nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 
 /* The stacked library must scroll away before the report can be read. */

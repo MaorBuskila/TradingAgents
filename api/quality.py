@@ -34,7 +34,7 @@ def snapshot(root, symbol, day, now):
     if file.stat().st_size > 100_000:
         raise ValueError("Oversize snapshot")
     doc = json.loads(file.read_text(encoding="utf-8"))
-    if (doc["schema"] != "tradingagents.dq.v22.7" or doc["symbol"] != symbol or doc["day"] != day
+    if (doc["schema"] not in ("tradingagents.dq.v22.7", "tradingagents.dq.v22.8") or doc["symbol"] != symbol or doc["day"] != day
             or doc["gate"] not in ("research_only", "wait") or date.fromisoformat(day).isoformat() != day):
         raise ValueError("Wrong snapshot")
     seen, cutoff = _stamp(doc["captured_at"]), _stamp(doc["as_of"])
@@ -43,9 +43,10 @@ def snapshot(root, symbol, day, now):
     # A card is evidence at capture time. Expire at the next scheduled close
     # or the freshness limit, whichever comes first, even across holidays.
     stale = now >= _stamp(doc["expires_at"])
+    quality = "blocked" if stale else doc.get("quality")
     parts = [{k: x[k] for k in ("id", "status", "detail", "issues")} for x in doc["sections"]]
     attempts = [{k: x[k] for k in ("source", "status", "reason") if k in x} for x in doc["attempts"]]
-    return dict(symbol=symbol, day=day, captured_at=doc["captured_at"], as_of=doc["as_of"],
+    return dict(symbol=symbol, day=day, quality=quality, captured_at=doc["captured_at"], as_of=doc["as_of"],
                 stale=stale, gate="wait" if stale else doc["gate"], sections=parts, attempts=attempts,
                 reasons=doc["reasons"] + (["expired_snapshot"] if stale else []))
 
