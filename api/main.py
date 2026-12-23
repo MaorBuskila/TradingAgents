@@ -82,6 +82,7 @@ from tradingagents.services.report_save import save_report_to_disk
 from tradingagents.llm_catalog import llm_catalog_for_api
 from tradingagents.analysis_defaults import infer_llm_defaults_from_env
 from .reports_latest import get_latest_decision_for_ticker
+from .quality import router as quality_router
 from .portfolio import router as portfolio_router
 from .news import router as news_router
 
@@ -164,6 +165,7 @@ app.add_middleware(
 )
 
 app.include_router(portfolio_router, prefix="/api")
+app.include_router(quality_router, prefix="/api")
 app.include_router(news_router, prefix="/api")
 
 from api.tp_tracker import router as tp_tracker_router
