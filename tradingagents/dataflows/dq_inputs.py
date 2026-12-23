@@ -19,9 +19,10 @@ GROUPS = {
 
 class QualityInputs:
     vendor = "dq_v227"
+    review = staticmethod(evaluate)
 
     def __init__(self, bundle, folder):
-        result = evaluate(bundle)
+        result = self.review(bundle)
         card, prices = result["card"], result["prices"]
         market, sec = bundle["market"], bundle["sec"]
         self.symbol, self.day = card["symbol"], card["day"]

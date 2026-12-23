@@ -27,7 +27,10 @@ def main():
                         help="Trusted JSON reconciliation: symbol, day, verified, sources")
     parser.add_argument("--live-inputs", type=Path, help="NVDA collector JSON and matching snapshot.json directory")
     parser.add_argument("--quality-inputs", type=Path, help="v22.7 research inputs.json (isolated review only)")
+    parser.add_argument("--panel-inputs", type=Path, help="v22.8 research inputs.json (isolated review only)")
     args = parser.parse_args()
+    if args.panel_inputs and (args.price_check or args.live_inputs or args.quality_inputs):
+        parser.error("--panel-inputs supplies its own price and research evidence")
     if args.quality_inputs and (args.price_check or args.live_inputs):
         parser.error("--quality-inputs supplies its own price and research evidence")
     if args.live_inputs and (args.price_check or args.symbol.upper() != "NVDA"):
@@ -54,6 +57,9 @@ def main():
         if args.quality_inputs:
             from tradingagents.dataflows.dq_inputs import QualityInputs
             inputs = QualityInputs(json.loads(args.quality_inputs.read_text(encoding="utf-8")), folder)
+        if args.panel_inputs:
+            from tradingagents.dataflows.dq_v228 import PanelInputs
+            inputs = PanelInputs(json.loads(args.panel_inputs.read_text(encoding="utf-8")), folder)
         graph = TradingAgentsGraph(config=cfg, chat_bridge=bridge)
         state, decision = graph.propagate(args.symbol.upper(), args.day, price_check=check, inputs=inputs)
     finally:
