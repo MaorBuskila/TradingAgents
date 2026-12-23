@@ -3,7 +3,7 @@ from typing import List, Optional, Tuple, Dict
 
 from rich.console import Console
 
-from cli.models import AnalystType
+from cli.models import AnalysisMode, AnalystType, PMAnalystType
 from tradingagents.llm_catalog import (
     DEEP_AGENT_OPTIONS,
     LLM_PROVIDERS,
