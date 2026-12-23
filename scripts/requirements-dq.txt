@@ -1,0 +1,4 @@
+# Optional v22.7 collectors, in addition to the project dependencies
+exchange-calendars>=4.11,<5
+parsel>=1.10
+lxml>=5
