@@ -47,8 +47,18 @@ def test_missing_and_invalid_prices_are_distinct():
     assert result.invalid.tolist() == [False, False, False, True, False]
     assert result.before_first_archive_row.sum() == result.after_last_archive_row.sum() == 1
     assert result.between_archive_rows.sum() == 1
+    assert result.invalid_close.sum() == 1 and result.close_only.sum() == 0
     with pytest.raises(ValueError, match="Repeated"):
         classify(expected, pd.concat([observed, observed]), known_edges)
+
+
+def test_close_only_prices_remain_usable_for_close_coverage():
+    day = pd.Timestamp("2026-12-21")
+    expected = pd.DataFrame({"ticker": ["CRH"], "date": [day]})
+    observed = pd.DataFrame([dict(quote(day), open=np.nan, high=np.nan, low=np.nan, volume=np.nan)])
+    edge = pd.DataFrame({"first": [day], "last": [day]}, index=["CRH"])
+    result = classify(expected, observed, edge).iloc[0]
+    assert result.usable_closes and result.close_only and result.invalid and not result.valid
 
 
 def test_spy_regime_is_delayed_and_missing_price_cannot_be_skipped():
