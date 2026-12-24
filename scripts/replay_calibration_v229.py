@@ -14,6 +14,17 @@ import numpy as np
 import pandas as pd
 
 
+def verify_forecast(values, n, threshold_a, threshold_b):
+    require(values.ndim == 2 and values.shape[1] == 5 and 0 <= n <= len(values),
+            "Invalid forecast shape or prefix")
+    a, b, grade, atr, flag = values[:n].T
+    require(np.isfinite(values[:n]).all() and np.isnan(values[n:]).all() and
+            ((a >= 0) & (a <= 1) & (b >= 0) & (b <= 1) & (atr > 0)).all() and
+            np.isin(grade, [0, 1]).all() and
+            (flag == ((a > threshold_a) & (b > threshold_b) & (grade == 1))).all(),
+            "Forecast missing or invalid")
+
+
 def validate(folder, original, root, year):
     day, rate, rate_dates, spy, old = read_tape(original, root, year)
     old_audit = json.loads((original / "audit.json").read_text(encoding="utf-8"))
@@ -62,11 +73,7 @@ def validate(folder, original, root, year):
                     "Invalid cutoff or validation statistics")
             cols = [f"{arm}_{f}" for f in ("a", "b", "gate", "atr", "flag")]
             values = frame[cols].to_numpy(float)
-            a, b, g, atr, flag = values[:n].T
-            require(np.isfinite(values[:n]).all() and np.isnan(values[n:]).all() and
-                    ((a >= 0) & (a <= 1) & (b >= 0) & (b <= 1) & (atr > 0)).all() and
-                    np.isin(g, [0, 1]).all() and (flag == ((a > ta) & (b > tb) & (g == 1))).all(),
-                    "Forecast missing or invalid")
+            verify_forecast(values, n, ta, tb)
             if arm in ("baseline", "execution"):
                 require(all(config[key] == val for key, val in prior[arm].items()),
                         "Frozen validation results changed")
