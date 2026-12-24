@@ -1,0 +1,54 @@
+[
+  {
+    "listing": "LAB1",
+    "cutoff": "2025-03-31T20:00:00Z",
+    "material_alerts": [
+      "margin_dislocation"
+    ]
+  },
+  {
+    "listing": "LAB2",
+    "cutoff": "2025-03-31T20:00:00Z",
+    "material_alerts": []
+  },
+  {
+    "listing": "LAB3",
+    "cutoff": "2025-03-31T20:00:00Z",
+    "material_alerts": [
+      "margin_dislocation",
+      "thesis_counterexample"
+    ]
+  },
+  {
+    "listing": "LAB4",
+    "cutoff": "2025-03-31T20:00:00Z",
+    "material_alerts": []
+  },
+  {
+    "listing": "LAB1",
+    "cutoff": "2025-09-30T20:00:00Z",
+    "material_alerts": []
+  },
+  {
+    "listing": "LAB2",
+    "cutoff": "2025-09-30T20:00:00Z",
+    "material_alerts": [
+      "margin_dislocation",
+      "thesis_counterexample"
+    ]
+  },
+  {
+    "listing": "LAB3",
+    "cutoff": "2025-09-30T20:00:00Z",
+    "material_alerts": [
+      "margin_dislocation"
+    ]
+  },
+  {
+    "listing": "LAB4",
+    "cutoff": "2025-09-30T20:00:00Z",
+    "material_alerts": [
+      "margin_dislocation"
+    ]
+  }
+]

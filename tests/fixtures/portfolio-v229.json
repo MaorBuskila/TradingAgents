@@ -1,0 +1,1118 @@
+{
+  "synthetic": true,
+  "reporting_currency": "USD",
+  "fx": [
+    {
+      "day": "2025-03-03",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.25,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-03-04",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.25,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-03-05",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.25,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-03-06",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.25,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-03-07",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.25,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-01-01",
+      "currency": "EUR",
+      "reporting": "USD",
+      "rate": 1.2,
+      "source": "Fictional dated FX"
+    },
+    {
+      "day": "2025-01-01",
+      "currency": "ILS",
+      "reporting": "USD",
+      "rate": 0.26,
+      "source": "Fictional dated FX"
+    }
+  ],
+  "snapshots": [
+    {
+      "at": "2025-03-03T21:00:00Z",
+      "confirmed_at": "2025-03-03T22:00:00Z",
+      "confirmation_version": "fictional-1",
+      "source": "Fictional valuation ledger",
+      "accounts": [
+        {
+          "id": "usd-broker",
+          "currency": "USD",
+          "control_total": 390,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-a",
+          "currency": "ILS",
+          "control_total": 520,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-b",
+          "currency": "ILS",
+          "control_total": 480,
+          "source": "Fictional valuation ledger"
+        }
+      ],
+      "positions": [
+        {
+          "id": "lab1",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "USD",
+          "value": 100,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 50.0,
+          "symbol": "LAB1",
+          "exchange": "XNAS",
+          "classification": {
+            "day": "2025-02-28",
+            "source": "Fictional classification",
+            "sector": "Technology",
+            "themes": [
+              "Automation"
+            ]
+          },
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 60,
+            "currency": "EUR"
+          }
+        },
+        {
+          "id": "lab-fund",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "etf",
+          "currency": "USD",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 100.0,
+          "symbol": "LABF",
+          "exchange": "XNAS",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 140,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "broker-cash",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "USD",
+          "value": 90,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "il-stock",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 10,
+          "price": 2000,
+          "price_unit": "ILA",
+          "symbol": "LAB2",
+          "exchange": "XTAE",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 160,
+            "currency": "ILS"
+          }
+        },
+        {
+          "id": "il-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 120,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "locked-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-11"
+        },
+        {
+          "id": "plan-note",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "managed",
+          "currency": "ILS",
+          "value": 400,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-06-01"
+        },
+        {
+          "id": "plan-cash",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 80,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "paper-position",
+          "scope": "simulation"
+        },
+        {
+          "id": "watch-only",
+          "scope": "watchlist"
+        }
+      ]
+    },
+    {
+      "at": "2025-03-04T21:00:00Z",
+      "confirmed_at": "2025-03-04T22:00:00Z",
+      "confirmation_version": "fictional-2",
+      "source": "Fictional valuation ledger",
+      "accounts": [
+        {
+          "id": "usd-broker",
+          "currency": "USD",
+          "control_total": 396,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-a",
+          "currency": "ILS",
+          "control_total": 490,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-b",
+          "currency": "ILS",
+          "control_total": 520,
+          "source": "Fictional valuation ledger"
+        }
+      ],
+      "positions": [
+        {
+          "id": "lab1",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "USD",
+          "value": 104,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 52.0,
+          "symbol": "LAB1",
+          "exchange": "XNAS",
+          "classification": {
+            "day": "2025-02-28",
+            "source": "Fictional classification",
+            "sector": "Technology",
+            "themes": [
+              "Automation"
+            ]
+          },
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 60,
+            "currency": "EUR"
+          }
+        },
+        {
+          "id": "lab-fund",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "etf",
+          "currency": "USD",
+          "value": 202,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 101.0,
+          "symbol": "LABF",
+          "exchange": "XNAS",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 140,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "broker-cash",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "USD",
+          "value": 90,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "il-stock",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "ILS",
+          "value": 210,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 10,
+          "price": 2100,
+          "price_unit": "ILA",
+          "symbol": "LAB2",
+          "exchange": "XTAE",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 160,
+            "currency": "ILS"
+          }
+        },
+        {
+          "id": "il-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 80,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "locked-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-11"
+        },
+        {
+          "id": "plan-note",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "managed",
+          "currency": "ILS",
+          "value": 400,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-06-01"
+        },
+        {
+          "id": "plan-cash",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 120,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "paper-position",
+          "scope": "simulation"
+        },
+        {
+          "id": "watch-only",
+          "scope": "watchlist"
+        }
+      ]
+    },
+    {
+      "at": "2025-03-05T21:00:00Z",
+      "confirmed_at": "2025-03-05T22:00:00Z",
+      "confirmation_version": "fictional-3",
+      "source": "Fictional valuation ledger",
+      "accounts": [
+        {
+          "id": "usd-broker",
+          "currency": "USD",
+          "control_total": 385,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-a",
+          "currency": "ILS",
+          "control_total": 460,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-b",
+          "currency": "ILS",
+          "control_total": 520,
+          "source": "Fictional valuation ledger"
+        }
+      ],
+      "positions": [
+        {
+          "id": "lab1",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "USD",
+          "value": 98,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 49.0,
+          "symbol": "LAB1",
+          "exchange": "XNAS",
+          "classification": {
+            "day": "2025-02-28",
+            "source": "Fictional classification",
+            "sector": "Technology",
+            "themes": [
+              "Automation"
+            ]
+          },
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 60,
+            "currency": "EUR"
+          }
+        },
+        {
+          "id": "lab-fund",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "etf",
+          "currency": "USD",
+          "value": 187,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 93.5,
+          "symbol": "LABF",
+          "exchange": "XNAS",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 140,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "broker-cash",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "USD",
+          "value": 100,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "il-stock",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "ILS",
+          "value": 180,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 10,
+          "price": 1800,
+          "price_unit": "ILA",
+          "symbol": "LAB2",
+          "exchange": "XTAE",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 160,
+            "currency": "ILS"
+          }
+        },
+        {
+          "id": "il-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 80,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "locked-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-11"
+        },
+        {
+          "id": "plan-note",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "managed",
+          "currency": "ILS",
+          "value": 400,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-06-01"
+        },
+        {
+          "id": "plan-cash",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 120,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "paper-position",
+          "scope": "simulation"
+        },
+        {
+          "id": "watch-only",
+          "scope": "watchlist"
+        }
+      ]
+    },
+    {
+      "at": "2025-03-06T21:00:00Z",
+      "confirmed_at": "2025-03-06T22:00:00Z",
+      "confirmation_version": "fictional-4",
+      "source": "Fictional valuation ledger",
+      "accounts": [
+        {
+          "id": "usd-broker",
+          "currency": "USD",
+          "control_total": 411,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-a",
+          "currency": "ILS",
+          "control_total": 484,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-b",
+          "currency": "ILS",
+          "control_total": 520,
+          "source": "Fictional valuation ledger"
+        }
+      ],
+      "positions": [
+        {
+          "id": "lab1",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "USD",
+          "value": 106,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 53.0,
+          "symbol": "LAB1",
+          "exchange": "XNAS",
+          "classification": {
+            "day": "2025-02-28",
+            "source": "Fictional classification",
+            "sector": "Technology",
+            "themes": [
+              "Automation"
+            ]
+          },
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 60,
+            "currency": "EUR"
+          }
+        },
+        {
+          "id": "lab-fund",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "etf",
+          "currency": "USD",
+          "value": 205,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 102.5,
+          "symbol": "LABF",
+          "exchange": "XNAS",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 140,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "broker-cash",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "USD",
+          "value": 100,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "il-stock",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "ILS",
+          "value": 204,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 10,
+          "price": 2040,
+          "price_unit": "ILA",
+          "symbol": "LAB2",
+          "exchange": "XTAE",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 160,
+            "currency": "ILS"
+          }
+        },
+        {
+          "id": "il-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 80,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "locked-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-11"
+        },
+        {
+          "id": "plan-note",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "managed",
+          "currency": "ILS",
+          "value": 400,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-06-01"
+        },
+        {
+          "id": "plan-cash",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 120,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "paper-position",
+          "scope": "simulation"
+        },
+        {
+          "id": "watch-only",
+          "scope": "watchlist"
+        }
+      ]
+    },
+    {
+      "at": "2025-03-07T21:00:00Z",
+      "confirmed_at": "2025-03-07T22:00:00Z",
+      "confirmation_version": "fictional-5",
+      "source": "Fictional valuation ledger",
+      "accounts": [
+        {
+          "id": "usd-broker",
+          "currency": "USD",
+          "control_total": 420,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-a",
+          "currency": "ILS",
+          "control_total": 500,
+          "source": "Fictional valuation ledger"
+        },
+        {
+          "id": "ils-broker-b",
+          "currency": "ILS",
+          "control_total": 520,
+          "source": "Fictional valuation ledger"
+        }
+      ],
+      "positions": [
+        {
+          "id": "lab1",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "USD",
+          "value": 110,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 55.0,
+          "symbol": "LAB1",
+          "exchange": "XNAS",
+          "classification": {
+            "day": "2025-02-28",
+            "source": "Fictional classification",
+            "sector": "Technology",
+            "themes": [
+              "Automation"
+            ]
+          },
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 60,
+            "currency": "EUR"
+          }
+        },
+        {
+          "id": "lab-fund",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "etf",
+          "currency": "USD",
+          "value": 210,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 2,
+          "price": 105.0,
+          "symbol": "LABF",
+          "exchange": "XNAS",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 140,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "broker-cash",
+          "account": "usd-broker",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "USD",
+          "value": 100,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "il-stock",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "stock",
+          "currency": "ILS",
+          "value": 220,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03",
+          "quantity": 10,
+          "price": 2200,
+          "price_unit": "ILA",
+          "symbol": "LAB2",
+          "exchange": "XTAE",
+          "cost": {
+            "day": "2025-01-01",
+            "source": "Fictional acquisition",
+            "amount": 160,
+            "currency": "ILS"
+          }
+        },
+        {
+          "id": "il-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 80,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "locked-cash",
+          "account": "ils-broker-a",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 200,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-11"
+        },
+        {
+          "id": "plan-note",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "managed",
+          "currency": "ILS",
+          "value": 400,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-06-01"
+        },
+        {
+          "id": "plan-cash",
+          "account": "ils-broker-b",
+          "scope": "asset",
+          "kind": "cash",
+          "currency": "ILS",
+          "value": 120,
+          "source": "Fictional valuation ledger",
+          "liquid_on": "2025-03-03"
+        },
+        {
+          "id": "paper-position",
+          "scope": "simulation"
+        },
+        {
+          "id": "watch-only",
+          "scope": "watchlist"
+        }
+      ]
+    }
+  ],
+  "periods_per_year": 252,
+  "flows": [
+    {
+      "id": "transfer-a",
+      "at": "2025-03-04T21:00:00Z",
+      "account": "ils-broker-a",
+      "kind": "transfer_out",
+      "amount": 40,
+      "currency": "ILS",
+      "source": "Fictional flow ledger",
+      "transfer": "same-move"
+    },
+    {
+      "id": "transfer-b",
+      "at": "2025-03-04T21:00:00Z",
+      "account": "ils-broker-b",
+      "kind": "transfer_in",
+      "amount": 40,
+      "currency": "ILS",
+      "source": "Fictional flow ledger",
+      "transfer": "same-move"
+    },
+    {
+      "id": "deposit",
+      "at": "2025-03-05T21:00:00Z",
+      "account": "usd-broker",
+      "kind": "deposit",
+      "amount": 10,
+      "currency": "USD",
+      "source": "Fictional flow ledger"
+    }
+  ],
+  "benchmark": {
+    "id": "LAB-BENCHMARK",
+    "currency": "USD",
+    "total_return": true,
+    "source": "Fictional total-return index",
+    "values": [
+      {
+        "at": "2025-03-03T21:00:00Z",
+        "value": 100,
+        "risk_free_period": 0.0001
+      },
+      {
+        "at": "2025-03-04T21:00:00Z",
+        "value": 101,
+        "risk_free_period": 0.0001
+      },
+      {
+        "at": "2025-03-05T21:00:00Z",
+        "value": 98,
+        "risk_free_period": 0.0001
+      },
+      {
+        "at": "2025-03-06T21:00:00Z",
+        "value": 102,
+        "risk_free_period": 0.0001
+      },
+      {
+        "at": "2025-03-07T21:00:00Z",
+        "value": 103,
+        "risk_free_period": 0.0001
+      }
+    ]
+  },
+  "composition": [
+    {
+      "position": "lab-fund",
+      "day": "2025-03-01",
+      "source": "Fictional fund schedule",
+      "components": [
+        {
+          "company": "LAB1@XNAS",
+          "weight": 0.4,
+          "sector": "Technology",
+          "themes": [
+            "Automation"
+          ]
+        },
+        {
+          "company": "LAB3@XNAS",
+          "weight": 0.25,
+          "sector": "Industrial",
+          "themes": [
+            "Automation"
+          ]
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "id": "fixed-amount",
+      "targets": [
+        {
+          "step": 0,
+          "unit": "currency",
+          "value": 310
+        }
+      ]
+    },
+    {
+      "id": "variable-percent",
+      "targets": [
+        {
+          "step": 0,
+          "unit": "fraction",
+          "value": 0.3
+        },
+        {
+          "step": 1,
+          "unit": "fraction",
+          "value": 0.49
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "baseline",
+      "synthetic": true,
+      "dates": [
+        "2025-03-10",
+        "2025-03-11",
+        "2025-03-12"
+      ],
+      "inflows": [
+        {
+          "step": 0,
+          "delay": 0,
+          "value": 45
+        }
+      ],
+      "shocks": {},
+      "costs": {
+        "flat_fee": 1,
+        "fee_fraction": 0.01,
+        "tax_fraction": 0.25
+      },
+      "funding": [
+        {
+          "position": "lab1",
+          "speculative_reason": "Fictional volatility case",
+          "weakened_reason": "Fictional thesis miss"
+        },
+        {
+          "position": "lab-fund",
+          "weakened_reason": "Fictional thesis challenge"
+        }
+      ]
+    },
+    {
+      "id": "delay-only",
+      "synthetic": true,
+      "dates": [
+        "2025-03-10",
+        "2025-03-11",
+        "2025-03-12"
+      ],
+      "inflows": [
+        {
+          "step": 0,
+          "delay": 2,
+          "value": 45
+        }
+      ],
+      "shocks": {},
+      "costs": {
+        "flat_fee": 1,
+        "fee_fraction": 0.01,
+        "tax_fraction": 0.25
+      },
+      "funding": [
+        {
+          "position": "lab1",
+          "speculative_reason": "Fictional volatility case",
+          "weakened_reason": "Fictional thesis miss"
+        },
+        {
+          "position": "lab-fund",
+          "weakened_reason": "Fictional thesis challenge"
+        }
+      ]
+    },
+    {
+      "id": "shock-only",
+      "synthetic": true,
+      "dates": [
+        "2025-03-10",
+        "2025-03-11",
+        "2025-03-12"
+      ],
+      "inflows": [
+        {
+          "step": 0,
+          "delay": 0,
+          "value": 45
+        }
+      ],
+      "shocks": {
+        "2025-03-10": {
+          "lab-fund": -0.1
+        }
+      },
+      "costs": {
+        "flat_fee": 1,
+        "fee_fraction": 0.01,
+        "tax_fraction": 0.25
+      },
+      "funding": [
+        {
+          "position": "lab1",
+          "speculative_reason": "Fictional volatility case",
+          "weakened_reason": "Fictional thesis miss"
+        },
+        {
+          "position": "lab-fund",
+          "weakened_reason": "Fictional thesis challenge"
+        }
+      ]
+    },
+    {
+      "id": "delayed-shock",
+      "synthetic": true,
+      "dates": [
+        "2025-03-10",
+        "2025-03-11",
+        "2025-03-12"
+      ],
+      "inflows": [
+        {
+          "step": 0,
+          "delay": 2,
+          "value": 45
+        }
+      ],
+      "shocks": {
+        "2025-03-10": {
+          "lab-fund": -0.1
+        }
+      },
+      "costs": {
+        "flat_fee": 1,
+        "fee_fraction": 0.01,
+        "tax_fraction": 0.25
+      },
+      "funding": [
+        {
+          "position": "lab1",
+          "speculative_reason": "Fictional volatility case",
+          "weakened_reason": "Fictional thesis miss"
+        },
+        {
+          "position": "lab-fund",
+          "weakened_reason": "Fictional thesis challenge"
+        }
+      ]
+    },
+    {
+      "id": "no-sale-stress",
+      "synthetic": true,
+      "dates": [
+        "2025-03-10",
+        "2025-03-11",
+        "2025-03-12"
+      ],
+      "inflows": [
+        {
+          "step": 0,
+          "delay": 2,
+          "value": 45
+        }
+      ],
+      "shocks": {
+        "2025-03-10": {
+          "lab-fund": -0.1
+        }
+      },
+      "costs": {
+        "flat_fee": 1,
+        "fee_fraction": 0.01,
+        "tax_fraction": 0.25
+      },
+      "funding": []
+    }
+  ]
+}
