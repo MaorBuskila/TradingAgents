@@ -34,3 +34,12 @@ export const taAudits = sqliteTable("ta_audits", {
   conclusion: text("conclusion").notNull(),
   reports: text("reports").notNull(),
 });
+
+// Isolated best-effort public research. The prospective price study never reads this table.
+export const taResearch13=sqliteTable('ta_research13',{
+  slot:text('slot').primaryKey(),
+  symbol:text('symbol').notNull(),
+  asOf:text('asOf').notNull(),
+  captured:text('captured'),
+  payload:text('payload')
+})
