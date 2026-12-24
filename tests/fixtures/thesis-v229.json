@@ -1,0 +1,381 @@
+{
+  "synthetic": true,
+  "entry": {
+    "symbol": "LAB1",
+    "author": "Fictional owner",
+    "author_role": "fictional_owner",
+    "basis": "original_entry_note",
+    "signal": "technical",
+    "rationale": "The fictional entry followed a technical breakout signal. A fundamental thesis had not been recorded.",
+    "at": "2025-06-02T20:00:00Z",
+    "captured_at": "2025-06-02T20:05:00Z"
+  },
+  "current_horizon": "multi-year-operating-milestones",
+  "versions": [
+    {
+      "version": 1,
+      "parent": null,
+      "symbol": "LAB1",
+      "state": "draft",
+      "at": "2026-01-05T15:00:00Z",
+      "captured_at": "2026-01-05T15:01:00Z",
+      "author": "Fictional agent",
+      "author_role": "fictional_agent",
+      "text": "A fictional backlog conversion hypothesis with a 12-month review condition.",
+      "change": "Initial agent hypothesis entered separately from the technical entry.",
+      "horizon": "multi-year-operating-milestones"
+    },
+    {
+      "version": 2,
+      "parent": 1,
+      "symbol": "LAB1",
+      "state": "correction",
+      "at": "2026-01-12T15:00:00Z",
+      "captured_at": "2026-01-12T15:01:00Z",
+      "author": "Fictional agent",
+      "author_role": "fictional_agent",
+      "text": "Check fictional booked revenue conversion over the next four reporting periods before reviewing an addition.",
+      "change": "Clarified the measurement period and the evidence required.",
+      "horizon": "multi-year-operating-milestones"
+    },
+    {
+      "version": 3,
+      "parent": 2,
+      "symbol": "LAB1",
+      "state": "approval",
+      "at": "2026-02-01T15:00:00Z",
+      "captured_at": "2026-02-01T15:01:00Z",
+      "author": "Fictional owner",
+      "author_role": "fictional_owner",
+      "text": "Check fictional booked revenue conversion over the next four reporting periods before reviewing an addition.",
+      "change": "Fictional owner adopted the corrected thesis prospectively.",
+      "horizon": "multi-year-operating-milestones",
+      "effective_at": "2026-02-05T15:00:00Z"
+    },
+    {
+      "version": 4,
+      "parent": 3,
+      "symbol": "LAB1",
+      "state": "correction",
+      "at": "2026-04-10T15:00:00Z",
+      "captured_at": "2026-04-10T15:01:00Z",
+      "author": "Fictional agent",
+      "author_role": "fictional_agent",
+      "text": "Test a narrower fictional conversion definition.",
+      "change": "Proposed material change pending owner review.",
+      "horizon": "multi-year-operating-milestones"
+    }
+  ],
+  "claims": [
+    {
+      "id": "draft-margin",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "fact",
+      "domain": "operations",
+      "unit": "percent",
+      "basis": "reported-margin",
+      "value": 19,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/draft-margin",
+      "section": "Fictional operating update",
+      "published_at": "2026-01-13T12:00:00Z",
+      "updated_at": "2026-01-13T12:00:00Z",
+      "captured_at": "2026-01-13T13:00:00Z",
+      "at": "2026-01-13T16:00:00Z",
+      "thesis_version": 2,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [],
+      "retest_at": "2026-04-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    },
+    {
+      "id": "approved-margin",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "fact",
+      "domain": "operations",
+      "unit": "percent",
+      "basis": "reported-margin",
+      "value": 19,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/approved-margin",
+      "section": "Fictional operating update",
+      "published_at": "2026-02-06T12:00:00Z",
+      "updated_at": "2026-02-06T12:00:00Z",
+      "captured_at": "2026-02-06T13:00:00Z",
+      "at": "2026-02-06T16:00:00Z",
+      "thesis_version": 3,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [
+        "challenger-margin"
+      ],
+      "retest_at": "2026-04-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    },
+    {
+      "id": "challenger-margin",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "fact",
+      "domain": "operations",
+      "unit": "percent",
+      "basis": "segment-margin",
+      "value": 14,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/challenger-margin",
+      "section": "Fictional operating update",
+      "published_at": "2026-02-06T12:00:00Z",
+      "updated_at": "2026-02-06T12:00:00Z",
+      "captured_at": "2026-02-06T13:00:00Z",
+      "at": "2026-02-06T16:00:00Z",
+      "thesis_version": 3,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [],
+      "retest_at": "2026-04-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    },
+    {
+      "id": "approved-alternative",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "estimate",
+      "domain": "operations",
+      "unit": "boolean",
+      "basis": "backlog-criterion",
+      "value": true,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/approved-alternative",
+      "section": "Fictional operating update",
+      "published_at": "2026-02-06T12:00:00Z",
+      "updated_at": "2026-02-06T12:00:00Z",
+      "captured_at": "2026-02-06T13:00:00Z",
+      "at": "2026-02-06T16:00:00Z",
+      "thesis_version": 3,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [],
+      "retest_at": "2026-04-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    },
+    {
+      "id": "approved-stop",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "fact",
+      "domain": "risk",
+      "unit": "boolean",
+      "basis": "stop-event",
+      "value": false,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/approved-stop",
+      "section": "Fictional operating update",
+      "published_at": "2026-02-06T12:00:00Z",
+      "updated_at": "2026-02-06T12:00:00Z",
+      "captured_at": "2026-02-06T13:00:00Z",
+      "at": "2026-02-06T16:00:00Z",
+      "thesis_version": 3,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [],
+      "retest_at": "2026-04-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    },
+    {
+      "id": "pending-margin",
+      "issuer": "LAB1",
+      "author": "Fictional research",
+      "kind": "fact",
+      "domain": "operations",
+      "unit": "percent",
+      "basis": "reported-margin",
+      "value": 21,
+      "period": "2025Q4",
+      "source": "https://example.invalid/lab1/pending-margin",
+      "section": "Fictional operating update",
+      "published_at": "2026-04-11T12:00:00Z",
+      "updated_at": "2026-04-11T12:00:00Z",
+      "captured_at": "2026-04-11T13:00:00Z",
+      "at": "2026-04-11T16:00:00Z",
+      "thesis_version": 4,
+      "horizon": "multi-year-operating-milestones",
+      "counterargument": "Comparable operational figures may use a different definition.",
+      "missing_evidence": [],
+      "counterevidence": [],
+      "retest_at": "2026-06-30T20:00:00Z",
+      "retest_event": "Next fictional full-year statement"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "technical-entry-no-approved-thesis",
+      "as_of": "2026-01-20T20:00:00Z",
+      "horizon": "multi-year-operating-milestones",
+      "desired_change": 0.02,
+      "limits": {
+        "company_max": 0.15,
+        "sector_max": 0.3,
+        "cash_min": 0.1
+      },
+      "exposure": {
+        "at": "2026-01-20T15:00:00Z",
+        "source": "Fictional verified snapshot",
+        "verified": true,
+        "company": 0.08,
+        "sector": 0.18,
+        "cash": 0.2
+      },
+      "conditions": {
+        "required": [
+          {
+            "claim": "draft-margin",
+            "test": "at_least",
+            "value": 16,
+            "unit": "percent",
+            "basis": "reported-margin",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "alternative": [
+          {
+            "claim": "approved-alternative",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "backlog-criterion",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "stop": [
+          {
+            "claim": "approved-stop",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "stop-event",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bounded-conflict",
+      "as_of": "2026-03-16T20:00:00Z",
+      "horizon": "multi-year-operating-milestones",
+      "desired_change": 0.02,
+      "limits": {
+        "company_max": 0.15,
+        "sector_max": 0.3,
+        "cash_min": 0.1
+      },
+      "exposure": {
+        "at": "2026-03-16T15:00:00Z",
+        "source": "Fictional verified snapshot",
+        "verified": true,
+        "company": 0.08,
+        "sector": 0.18,
+        "cash": 0.2
+      },
+      "conditions": {
+        "required": [
+          {
+            "claim": "approved-margin",
+            "test": "at_least",
+            "value": 16,
+            "unit": "percent",
+            "basis": "reported-margin",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "alternative": [
+          {
+            "claim": "approved-alternative",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "backlog-criterion",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "stop": [
+          {
+            "claim": "approved-stop",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "stop-event",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ]
+      },
+      "dispute": {
+        "refs": [
+          "approved-margin",
+          "challenger-margin"
+        ],
+        "question": "Can the reported and segment margins be reconciled to the same definition before comparing them?",
+        "material": true,
+        "can_change_decision": true
+      }
+    },
+    {
+      "id": "pending-correction-not-effective",
+      "as_of": "2026-04-15T20:00:00Z",
+      "horizon": "multi-year-operating-milestones",
+      "desired_change": 0.02,
+      "limits": {
+        "company_max": 0.15,
+        "sector_max": 0.3,
+        "cash_min": 0.1
+      },
+      "exposure": {
+        "at": "2026-04-15T15:00:00Z",
+        "source": "Fictional verified snapshot",
+        "verified": true,
+        "company": 0.08,
+        "sector": 0.18,
+        "cash": 0.2
+      },
+      "conditions": {
+        "required": [
+          {
+            "claim": "pending-margin",
+            "test": "at_least",
+            "value": 16,
+            "unit": "percent",
+            "basis": "reported-margin",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "alternative": [
+          {
+            "claim": "approved-alternative",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "backlog-criterion",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ],
+        "stop": [
+          {
+            "claim": "approved-stop",
+            "test": "equals",
+            "value": true,
+            "unit": "boolean",
+            "basis": "stop-event",
+            "horizon": "multi-year-operating-milestones"
+          }
+        ]
+      }
+    }
+  ]
+}
