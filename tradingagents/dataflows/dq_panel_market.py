@@ -3,7 +3,9 @@ from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from itertools import combinations
 import re
+from urllib.parse import parse_qs, urlsplit
 
 from parsel import Selector
 import requests
@@ -58,6 +60,10 @@ def _investing(response, symbol, url, dates):
     labels = {s.strip().upper() for s in page.xpath("//span/text()").getall()}
     if not {"USD", "NASDAQ" if symbol in NASDAQ else "NYSE"} <= labels:
         raise ValueError("Unconfirmed venue or currency")
+    if symbol == "CRH":
+        title = " ".join(page.xpath("//title/text()|//h1//text()|//meta/@content").getall())
+        if re.search(r"\b(?:ADR|ADS|depositary receipts?)\b", title, re.I):
+            raise ValueError("Conflicting CRH listing description")
     for d in dates:
         try:
             yield from base._read("Investing.com", response, symbol, d, url)
@@ -97,10 +103,18 @@ def crosscheck(primary, comparisons):
                 checked=checked, conflicts=conflicts, missing=370-checked, sources=dict(counts), records=records)
 
 
+def instrument(symbol):
+    if symbol not in SYMBOLS:
+        raise ValueError("Ticker outside the frozen panel")
+    return dict(symbol=symbol, venue="XNAS" if symbol in NASDAQ else "XNYS",
+                security_kind="ordinary_share" if symbol == "CRH" else "common_stock", currency="USD")
+
+
 def collect(symbol, as_of, *, fetch=base._get, clock=lambda: datetime.now(timezone.utc)):
     dates, close = base.sessions(as_of)
     day, wanted = dates[-1], set(dates)
-    attempts, quotes, series, comparisons = [], {}, {}, {}
+    identity = instrument(symbol)
+    attempts, quotes, series, comparisons, range_receipts = [], {}, {}, {}, []
     terms = None
     for name, url in sources(symbol):
         note = dict(source=name, url=url, status="unavailable")
@@ -130,6 +144,12 @@ def collect(symbol, as_of, *, fetch=base._get, clock=lambda: datetime.now(timezo
                 except ERRORS:
                     note.setdefault("invalid", []).append(d)
             note["sessions"] = len(rows)
+            receipt = dict(identity, source=name, family=name, url=url,
+                           fetched_at=note["fetched_at"], sha256=note["sha256"], basis="raw",
+                           session="regular", range=parse_qs(urlsplit(url).query).get("range", [None])[0],
+                           adjusted_basis="vendor_adjusted_close" if name in (YF, SA) else None,
+                           rows=[rows[date] for date in dates if date in rows])
+            range_receipts.append(receipt)
             if name in (YF, CX, "Investing.com"):
                 comparisons[name] = rows
             if name in (YF, SA) and name not in series:
@@ -146,6 +166,8 @@ def collect(symbol, as_of, *, fetch=base._get, clock=lambda: datetime.now(timezo
                 last = datetime.fromtimestamp(result["meta"]["regularMarketTime"], timezone.utc)
                 note["last_regular_trade_at"] = last.isoformat()
                 if not base.instant(close) <= last <= stamp:
+                    receipt["rows"] = [row for row in receipt["rows"] if row["date"] != day]
+                    receipt["limitation"] = "Target session removed: stale or future market timestamp"
                     raise ValueError("Stale or future market time")
             if day not in rows:
                 raise ValueError("Missing or invalid target bar")
@@ -157,8 +179,8 @@ def collect(symbol, as_of, *, fetch=base._get, clock=lambda: datetime.now(timezo
     bars = []
     for name, receipts in quotes.items():
         choice = receipts[0]
-        if any(any(abs(Decimal(str(item["quote"][k])) - Decimal(str(choice["quote"][k]))) > TOLERANCE
-                   for k in FIELDS) for item in receipts[1:]):
+        if any(any(abs(Decimal(str(left["quote"][k])) - Decimal(str(right["quote"][k]))) > TOLERANCE
+                   for k in FIELDS) for left, right in combinations(receipts, 2)):
             for item in receipts:
                 item.update(status="unavailable", reason="Inconsistent rows at one publisher")
             continue
@@ -168,7 +190,8 @@ def collect(symbol, as_of, *, fetch=base._get, clock=lambda: datetime.now(timezo
                          basis="raw", session="regular", fetched_at=choice["fetched_at"]))
     return dict(symbol=symbol, day=day, as_of=base.instant(as_of).isoformat(), close_at=close,
                 captured_at=base.instant(clock()).isoformat(), bars=bars, series=series, attempts=attempts,
-                events=terms, history_crosscheck=crosscheck(series.get(SA), comparisons))
+                events=terms, history_crosscheck=crosscheck(series.get(SA), comparisons),
+                range_receipts=range_receipts)
 
 
 def verify_crosscheck(market):

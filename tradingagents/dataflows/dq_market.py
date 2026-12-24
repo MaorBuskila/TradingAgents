@@ -65,10 +65,17 @@ def _read(name, response, symbol, day, url):
         if (meta["symbol"], meta["currency"], meta["exchangeTimezoneName"]) != (symbol, "USD", str(NY)):
             raise ValueError("Wrong instrument, currency or exchange time zone")
         quote = result["indicators"]["quote"][0]
-        adj = result["indicators"]["adjclose"][0]["adjclose"]
-        for i, stamp in enumerate(result["timestamp"]):
+        stamps = result["timestamp"]
+        fields = ("open", "high", "low", "close", "volume")
+        if any(len(quote[k]) != len(stamps) for k in fields):
+            raise ValueError("Misaligned Yahoo OHLCV")
+        adjusted = result["indicators"].get("adjclose")
+        adj = adjusted[0].get("adjclose") if adjusted else None
+        if not isinstance(adj, list) or len(adj) != len(stamps):
+            adj = [None] * len(stamps)
+        for i, stamp in enumerate(stamps):
             date = datetime.fromtimestamp(stamp, NY).date().isoformat()
-            yield date, tuple(quote[k][i] for k in ("open", "high", "low", "close", "volume")) + (adj[i],)
+            yield date, tuple(quote[k][i] for k in fields) + (adj[i],)
     elif name == "Nasdaq":
         data = response.json()["data"]
         if data["symbol"].upper() != symbol:
