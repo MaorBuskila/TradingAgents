@@ -1,6 +1,6 @@
 .st{margin:26px 0 20px;--st-pad:clamp(14px,2.25vw,24px);color:var(--ink)}
 .st .st-brand{color:var(--accent);font-size:.875rem;font-weight:bold;letter-spacing:.045em}
-.st h1{font-size:clamp(1.7rem,3.1vw,2.36rem);margin:3px 0}
+.st h2{font-size:clamp(1.7rem,3.1vw,2.36rem);margin:3px 0}
 .st .st-line,.st .st-inline,.st .st-key,.st .st-factors{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .st .st-line{justify-content:space-between}
 .st .st-metrics{display:grid;grid-template-columns:repeat(3,1fr);background:white;border:1px solid var(--line);border-radius:16px;margin:18px 0 14px;padding:17px 0}

@@ -1,5 +1,6 @@
 'use client'
 
+import Morning14 from './Morning14'
 import Research13 from './Research13'
 import {useEffect,useState} from 'react'
 
@@ -119,9 +120,16 @@ export default function Study(){
  const audit=ready?data.audit:null
  const a=p?.indicators
  const last=data?.bars[data.bars.length-1]
- return <section className="st" aria-busy={state==='loading'}>
+ return <>
+   <Morning14 key={tick} onPick={s=>{
+     setSymbol(s)
+     const area=document.getElementById('ta-chart')
+     area?.focus({preventScroll:true})
+     area?.scrollIntoView({block:'start'})
+   }}/>
+   <section className="st" aria-busy={state==='loading'}>
    <div className="st-line">
-    <div><bdi className="st-brand">ALPACA　/　v23.12</bdi><h1>כיסוי נתוני השוק</h1></div>
+    <div><bdi className="st-brand">ALPACA　/　v23.12</bdi><h2>כיסוי נתוני השוק</h2></div>
     <button className="ta-save" disabled={state==='loading'} onClick={()=>setTick(v=>v+1)}>רענון</button>
    </div>
    {data&&<div className="st-metrics">
@@ -129,7 +137,7 @@ export default function Study(){
      <div><span>מדידות בניסוי</span><strong><bdi>{data.study.observed} / {data.study.total}</bdi></strong><small>{data.study.days.filter(v=>v.closed).length} ימי מסחר שחלון המעקב שלהם הסתיים</small></div>
      <div><span>סוכנים מחוברים</span><strong><bdi>{p?.roles?.length??0} / 12</bdi></strong><small>{audit?<><bdi>{audit.symbol}</bdi> · {audit.completed} השלימו</>:'טרם תועדה הרצה'}</small></div>
    </div>}
-   <div className="st-surface">
+   <div id="ta-chart" tabIndex={-1} className="st-surface">
      <div className="st-line st-select">
        <div className="st-inline">
         <label><select aria-label="בחירת מניה" dir="ltr" value={symbol} onChange={e=>setSymbol(e.target.value)}>{(data?.symbols??[symbol]).map(s=><option key={s}>{s}</option>)}</select></label>
@@ -143,8 +151,8 @@ export default function Study(){
         <span>בסגירת <bdi>{day(last.day)}</bdi></span>
         {[['RSI 14',a.rsi_14],['MACD',a.macd],['Signal',a.macds],['ATR',a.atr]].map(([label,v])=><bdi key={String(label)}>{label} <b>{n(Number.isFinite(v)?Number(v):null)}</b></bdi>)}
        </div>}
-       {audit&&<p>הרצה מתועדת · <bdi>{audit.symbol}</bdi> · <bdi>{day(audit.day)}</bdi> · {audit.completed} מתוך 12 סוכנים השלימו · <bdi>{audit.conclusion}</bdi></p>}
-       {data.review&&audit&&<details className="st-review"><summary>דוחות הסוכנים · {data.review.supported} עם הפניות לנתוני השוק</summary>
+       {audit&&<p>הרצת v23.12 · <bdi>{audit.symbol}</bdi> · <bdi>{day(audit.day)}</bdi> · {audit.completed} מתוך 12 סוכנים השלימו · <bdi>{audit.conclusion}</bdi></p>}
+       {data.review&&audit&&<details className="st-review"><summary>דוחות קודמים מ־v23.12 · {data.review.supported} עם הפניות לנתוני השוק</summary>
         <p>סימולציית מחקר ל־<bdi>{day(audit.day)}</bdi> · מקור יחיד. בהרצת v23.12 המקורית חסרו חדשות, סנטימנט ודוחות כספיים. אין אישור למסחר.</p>
         {Object.entries(data.review.outputs).map(([id,report])=><details key={id}>
           <summary>{roles[id]??id}</summary>
@@ -157,4 +165,5 @@ export default function Study(){
    <Research13 symbol={symbol}/>
    {data&&<Timeline study={data.study}/>}
  </section>
+ </>
 }

@@ -43,3 +43,10 @@ export const taResearch13=sqliteTable('ta_research13',{
   captured:text('captured'),
   payload:text('payload')
 })
+
+// Date-bound private brief. Never consumed by price collection or the trial.
+export const taMorning14=sqliteTable('ta_morning14',{
+  day:text('day').primaryKey(),
+  digest:text('digest').notNull(),
+  snapshot:text('snapshot').notNull()
+})

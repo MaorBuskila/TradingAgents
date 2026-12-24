@@ -1,0 +1,60 @@
+import {ROLES,roleAudit} from '../alpaca/agents.mjs'
+import {current} from './brief.mjs'
+
+// Host-supplied, content-addressed release. Raw research is never in source.
+// The owner-private service can register only this exact audited run.
+export const approved='47b9d382f8d5c79f922989d27b9e4df4042a91806e62596aca02825b1b4b52b8'
+const names=['ניתוח טכני','סנטימנט · חסר אימות','חדשות','דוחות כספיים','תרחיש חיובי','תרחיש שלילי','מנהל המחקר','סוחר','סיכון גבוה','סיכון נמוך','סיכון מאוזן','מנהל התיק']
+const fields={recommendation:'דירוג בסימולציה',rationale:'נימוק',strategic_actions:'תנאי הסימולציה',action:'תרחיש',reasoning:'נימוק',rating:'דירוג בסימולציה',executive_summary:'מסקנה',investment_thesis:'תזה',time_horizon:'אופק',price_target:'יעד'}
+function present(value){
+  if(typeof value!=='string')return Object.entries(value).map(([k,v])=>fields[k]+' · '+v).join('\n\n')
+  return value.split('\n').filter(s=>!s.startsWith('|---')).map(s=>s.startsWith('|')?s.slice(1,-1).split('|').map(k=>k.trim()).join(' · '):s).join('\n')
+}
+function verify(b,record){
+  const {bundle,roles,summary,counter,trigger,note}=record
+  const r=b.top[0], audit=roleAudit(bundle,roles)
+  if(!r||b.covered!==50||b.selected!==bundle.symbol||r.symbol!==bundle.symbol||b.day!==bundle.day||
+    r.close!==bundle.latest.close||Math.abs(r.ma50-bundle.indicators.close_50_sma)>1e-7||
+    audit.supplied!==12||audit.decision!=='Wait'||bundle.trading_approved!==false||
+    audit.reviewed.some(t=>t.reasons.length && !(t.id==='social'&&t.reasons.join()==='no_supported_citation')))
+    throw Error('scope_mismatch')
+  const headlines=bundle.evidence.find(v=>v.ref==='E11').data.items
+  const filing=bundle.evidence.find(v=>v.ref==='E13').data.filing
+  const order=headlines.find(v=>v.url.startsWith('https://www.prnewswire.com/'))
+  return {observedAt:bundle.research.asOf,symbol:b.selected,summary,counter,trigger,note,
+    supported:audit.supported,links:[{label:'דוח 10-Q · '+filing.filed,url:filing.url},
+      {label:'הודעת החברה · '+order.publishedAt.slice(0,10),url:order.url}],
+    reports:ROLES.map((id,i)=>({id,label:names[i],body:present(roles[id])}))}
+}
+
+export async function saveReviewed(db,bytes,now=Date.now()){
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+  if(digest!==approved)throw Error('unreviewed_input')
+  const record=JSON.parse(new TextDecoder().decode(bytes))
+  const instant=Date.parse(record.bundle.research.asOf)
+  if(!(instant<=now))throw Error('future_snapshot')
+  const b=await current(db,instant)
+  const analysis=verify(b,record), encoded=JSON.stringify({...b,analysis})
+  await db.prepare('INSERT INTO ta_morning14(day,digest,snapshot) VALUES(?,?,?) ON CONFLICT(day) DO NOTHING').bind(b.day,digest,encoded).run()
+  const saved=await load(db,b.day)
+  if(JSON.stringify(saved)!==encoded)throw Error('snapshot_conflict')
+  return {day:b.day,covered:b.covered,selected:b.selected,supplied:analysis.reports.length,supported:analysis.supported,digest,gate:b.gate}
+}
+async function load(db,day){
+  const row=await db.prepare('SELECT snapshot FROM ta_morning14 WHERE day=? AND digest=?').bind(day,approved).first()
+  return row?JSON.parse(row.snapshot):null
+}
+export async function brief(db,day,now=Date.now()){
+  if(day){
+    const saved=await load(db,day)
+    return saved?{...saved,archived:true}:null
+  }
+  const b=await current(db,now)
+  if(b.selected){
+    const cached=await load(db,b.day)
+    if(cached&&cached.selected===b.selected&&cached.previous===b.previous&&
+      JSON.stringify(cached.rows)===JSON.stringify(b.rows)&&Date.parse(cached.analysis.observedAt)<=now)
+      b.analysis=cached.analysis
+  }
+  return b
+}

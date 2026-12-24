@@ -228,3 +228,6 @@ export async function recent(env,symbol,{clock=Date.now}={}) {
   }
   return [...selected.values()].slice(0,500).reverse()
 }
+
+// Shared pure session checks. No collector, clock or scheduler changes.
+export { validTime, windowOf, barFor }
