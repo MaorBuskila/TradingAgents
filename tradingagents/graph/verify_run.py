@@ -28,7 +28,12 @@ def main():
     parser.add_argument("--live-inputs", type=Path, help="NVDA collector JSON and matching snapshot.json directory")
     parser.add_argument("--quality-inputs", type=Path, help="v22.7 research inputs.json (isolated review only)")
     parser.add_argument("--panel-inputs", type=Path, help="v22.8 research inputs.json (isolated review only)")
+    parser.add_argument("--v23-db", type=Path, help="Read-only archived v23 pilot ledger")
+    parser.add_argument("--v23-snapshot", help="Pinned archived SHA-256 snapshot ID")
     args = parser.parse_args()
+    if args.v23_db is not None or args.v23_snapshot is not None:
+        if not all((args.v23_db, args.v23_snapshot, args.panel_inputs, args.chat_queue)):
+            parser.error("v23 requires --v23-db, --v23-snapshot, --panel-inputs and --chat-queue together")
     if args.panel_inputs and (args.price_check or args.live_inputs or args.quality_inputs):
         parser.error("--panel-inputs supplies its own price and research evidence")
     if args.quality_inputs and (args.price_check or args.live_inputs):
@@ -57,7 +62,11 @@ def main():
         if args.quality_inputs:
             from tradingagents.dataflows.dq_inputs import QualityInputs
             inputs = QualityInputs(json.loads(args.quality_inputs.read_text(encoding="utf-8")), folder)
-        if args.panel_inputs:
+        if args.v23_db:
+            from tradingagents.dataflows.dq_v23 import SnapshotInputs
+            inputs = SnapshotInputs(args.panel_inputs, folder, args.v23_db, args.v23_snapshot,
+                                    args.symbol.upper(), args.day)
+        elif args.panel_inputs:
             from tradingagents.dataflows.dq_v228 import PanelInputs
             inputs = PanelInputs(json.loads(args.panel_inputs.read_text(encoding="utf-8")), folder)
         graph = TradingAgentsGraph(config=cfg, chat_bridge=bridge)
@@ -67,6 +76,8 @@ def main():
 
     path, = folder.rglob("run_*.json")
     log = json.loads(path.read_text(encoding="utf-8"))
+    if args.v23_db:
+        inputs.verify_run(log, args.chat_queue)
     latest, = folder.rglob("full_states_log_*.json")
     if (log["decision"] != decision or log["state"] != json.loads(latest.read_text(encoding="utf-8"))
             or state["final_trade_decision"] != log["state"]["final_trade_decision"]
