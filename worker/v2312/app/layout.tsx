@@ -1,6 +1,7 @@
 import type {Metadata} from 'next'
 import './panel.css'
 import './study.css'
+import './research13.css'
 export const metadata:Metadata = {
   title:'TradingAgents Dev · בדיקת כיסוי מניות',
   description:'500 נרות יומיים לכל מניה, נתוני מחקר ומעקב יומי אחר 50 מניות ב־Alpaca.',

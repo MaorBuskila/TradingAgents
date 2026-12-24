@@ -1,5 +1,6 @@
 'use client'
 
+import Research13 from './Research13'
 import {useEffect,useState} from 'react'
 
 type Bar={day:string,open:number,high:number,low:number,close:number,volume:number}
@@ -144,7 +145,7 @@ export default function Study(){
        </div>}
        {audit&&<p>הרצה מתועדת · <bdi>{audit.symbol}</bdi> · <bdi>{day(audit.day)}</bdi> · {audit.completed} מתוך 12 סוכנים השלימו · <bdi>{audit.conclusion}</bdi></p>}
        {data.review&&audit&&<details className="st-review"><summary>דוחות הסוכנים · {data.review.supported} עם הפניות לנתוני השוק</summary>
-        <p>סימולציית מחקר ל־<bdi>{day(audit.day)}</bdi> · מקור יחיד. חדשות, סנטימנט ודוחות כספיים חסרים. אין אישור למסחר.</p>
+        <p>סימולציית מחקר ל־<bdi>{day(audit.day)}</bdi> · מקור יחיד. בהרצת v23.12 המקורית חסרו חדשות, סנטימנט ודוחות כספיים. אין אישור למסחר.</p>
         {Object.entries(data.review.outputs).map(([id,report])=><details key={id}>
           <summary>{roles[id]??id}</summary>
           {(typeof report==='string'?[report]:Object.values(report)).map((v,i)=><p key={i} dir="auto">{v}</p>)}
@@ -153,6 +154,7 @@ export default function Study(){
        {p?.roles?.length?<details><summary>תפקידי המחקר שמקבלים את הנתונים</summary><p>{p.roles.map(r=>roles[r.id]??r.id).join(' · ')}</p></details>:null}
      </>}
    </div>
+   <Research13 symbol={symbol}/>
    {data&&<Timeline study={data.study}/>}
  </section>
 }
