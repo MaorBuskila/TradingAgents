@@ -1,6 +1,8 @@
 'use client'
 
 import Morning14 from './Morning14'
+import StockReview from './StockReview'
+import {SYMBOLS} from '../lib/alpaca/adapter.mjs'
 import Research13 from './Research13'
 import {useEffect,useState} from 'react'
 
@@ -100,6 +102,24 @@ export default function Study(){
  const [data,setData]=useState<StudyData|null>(null)
  const [tick,setTick]=useState(0)
  const [state,setState]=useState('loading')
+ function pick(s:string,scroll=true){
+   if(!SYMBOLS.includes(s))return
+   setSymbol(s)
+   const url=new URL(window.location.href)
+   url.searchParams.set('symbol',s)
+   if(scroll)url.hash='ta-chart'
+   window.history.replaceState(window.history.state,'',url)
+   if(scroll){
+     const area=document.getElementById('ta-chart')
+     area?.focus({preventScroll:true})
+     area?.scrollIntoView({block:'start'})
+   }
+ }
+ useEffect(()=>{
+   const s=new URLSearchParams(window.location.search).get('symbol')
+   if(s&&SYMBOLS.includes(s))pick(s)
+ },[])
+
  useEffect(()=>{
    const ctl=new AbortController()
    let current=true
@@ -121,12 +141,7 @@ export default function Study(){
  const a=p?.indicators
  const last=data?.bars[data.bars.length-1]
  return <>
-   <Morning14 key={tick} onPick={s=>{
-     setSymbol(s)
-     const area=document.getElementById('ta-chart')
-     area?.focus({preventScroll:true})
-     area?.scrollIntoView({block:'start'})
-   }}/>
+   <Morning14 key={tick} onPick={s=>pick(s)}/>
    <section className="st" aria-busy={state==='loading'}>
    <div className="st-line">
     <div><bdi className="st-brand">ALPACA　/　v23.12</bdi><h2>כיסוי נתוני השוק</h2></div>
@@ -137,21 +152,23 @@ export default function Study(){
      <div><span>מדידות בניסוי</span><strong><bdi>{data.study.observed} / {data.study.total}</bdi></strong><small>{data.study.days.filter(v=>v.closed).length} ימי מסחר שחלון המעקב שלהם הסתיים</small></div>
      <div><span>סוכנים מחוברים</span><strong><bdi>{p?.roles?.length??0} / 12</bdi></strong><small>{audit?<><bdi>{audit.symbol}</bdi> · {audit.completed} השלימו</>:'טרם תועדה הרצה'}</small></div>
    </div>}
-   <div id="ta-chart" tabIndex={-1} className="st-surface">
+   <div id="ta-chart" tabIndex={-1} className="st-surface" aria-label={'מחקר מניה · '+symbol}>
+     <h3 className="sr-stock">מחקר מניה · <bdi>{symbol}</bdi></h3>
      <div className="st-line st-select">
        <div className="st-inline">
-        <label><select aria-label="בחירת מניה" dir="ltr" value={symbol} onChange={e=>setSymbol(e.target.value)}>{(data?.symbols??[symbol]).map(s=><option key={s}>{s}</option>)}</select></label>
+        <label><select aria-label="בחירת מניה" dir="ltr" value={symbol} onChange={e=>pick(e.target.value,false)}>{(data?.symbols??[symbol]).map(s=><option key={s}>{s}</option>)}</select></label>
         {ready&&<span>{data.bars.length} נרות · ללא התאמות</span>}
        </div>
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
+     <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
      {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>
        <Chart key={symbol} bars={data.bars} symbol={symbol}/>
        {last&&a&&<div className="st-factors">
         <span>בסגירת <bdi>{day(last.day)}</bdi></span>
         {[['RSI 14',a.rsi_14],['MACD',a.macd],['Signal',a.macds],['ATR',a.atr]].map(([label,v])=><bdi key={String(label)}>{label} <b>{n(Number.isFinite(v)?Number(v):null)}</b></bdi>)}
        </div>}
-       {audit&&<p>הרצת v23.12 · <bdi>{audit.symbol}</bdi> · <bdi>{day(audit.day)}</bdi> · {audit.completed} מתוך 12 סוכנים השלימו · <bdi>{audit.conclusion}</bdi></p>}
+       {audit&&<p>היסטוריית מחקר v23.12 · <bdi>{audit.symbol}</bdi> · <bdi>{day(audit.day)}</bdi> · {audit.completed} מתוך 12 סוכנים השלימו · <bdi>{audit.conclusion}</bdi></p>}
        {data.review&&audit&&<details className="st-review"><summary>דוחות קודמים מ־v23.12 · {data.review.supported} עם הפניות לנתוני השוק</summary>
         <p>סימולציית מחקר ל־<bdi>{day(audit.day)}</bdi> · מקור יחיד. בהרצת v23.12 המקורית חסרו חדשות, סנטימנט ודוחות כספיים. אין אישור למסחר.</p>
         {Object.entries(data.review.outputs).map(([id,report])=><details key={id}>

@@ -42,25 +42,14 @@ function Pick({symbol,onPick}:{symbol:string,onPick:PickSymbol}){
     <bdi>{symbol}</bdi>
   </button>
 }
-function ReviewPanel({a}:{a:Review}){
+function ReviewPanel({a,onPick}:{a:Review,onPick:PickSymbol}){
   return <div className="m14-review">
     <div className="m14-line">
-      <h3>סיכום מנהל התיק · <bdi>{a.symbol}</bdi></h3>
-      <span>תמונת מידע מ־<time dateTime={a.observedAt} dir="ltr">{local.format(Date.parse(a.observedAt))}</time> שעון ישראל</span>
+      <h3><bdi>{a.symbol}</bdi> · המתנה (Wait)</h3>
+      <span>{a.reports.length} דוחות מחקר</span>
     </div>
     <p>{a.summary}</p>
-    <p><strong>טיעון נגדי</strong> · {a.counter}</p>
-    <p><strong>מתי לבדוק שוב</strong> · {a.trigger}</p>
-    <details>
-      <summary>דוחות הסוכנים ({a.reports.length}) ומקורות</summary>
-      <p>{a.note}</p>
-      <p>{a.supported} דוחות מפנים לראיות. לסוכן הסנטימנט חסר מדגם מאומת. הדירוגים מוצגים לצורך סימולציה בלבד.</p>
-      <p>מחירי סגירה ומדדים E1–E10 · חדשות E11 · דוח כספי E13</p>
-      <p className="m14-links">{a.links.map(link=><a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label}</a>)}</p>
-      {a.reports.map(r=><details key={r.id}>
-        <summary>{r.label}</summary><div dir="auto" className="m14-body">{r.body}</div>
-      </details>)}
-    </details>
+    <button type="button" className="ta-save m14-full" onClick={()=>onPick(a.symbol)}>מחקר המניה ודוח הסוכנים המלא</button>
   </div>
 }
 function AllRows({b,onPick}:{b:Brief,onPick:PickSymbol}){
@@ -72,7 +61,7 @@ function AllRows({b,onPick}:{b:Brief,onPick:PickSymbol}){
     <summary>כל {b.total} המניות · מחירי סגירה בדולר</summary>
     <div className="m14-line">
       <input type="search" dir="ltr" placeholder="MSFT" aria-label="סינון לפי סימול" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <span role="status">{rows.length+missing.length===1?'תוצאה אחת':(rows.length+missing.length)+' תוצאות'} · בחירת סימול תפתח את הגרף</span>
+      <span role="status">{rows.length+missing.length===1?'תוצאה אחת':(rows.length+missing.length)+' תוצאות'} · בחירת סימול תפתח את המחקר והגרף</span>
     </div>
     {rows.length+missing.length>0&&<div className="m14-scroll" role="region" tabIndex={0} aria-label="תוצאות לפי סימול">
       <table aria-label="השוואת מחירי סגירה">
@@ -84,7 +73,7 @@ function AllRows({b,onPick}:{b:Brief,onPick:PickSymbol}){
             <td><bdi dir="ltr">{money.format(r.prevClose)}</bdi></td>
             <td><Move pct={r.pct}/></td>
           </tr>)}
-          {missing.map(s=><tr key={s}><th scope="row"><bdi>{s}</bdi></th><td colSpan={3}>חסרים נתונים להשוואה</td></tr>)}
+          {missing.map(s=><tr key={s}><th scope="row"><Pick symbol={s} onPick={onPick}/></th><td colSpan={3}>חסרים נתונים להשוואה</td></tr>)}
         </tbody>
       </table>
     </div>}
@@ -139,7 +128,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
           <p><strong>לבדיקה</strong> · {r.trigger}</p>
         </article>)}
       </div>}
-      {review?<ReviewPanel a={review}/>:b.selected&&<div className="m14-note">נבחרה להעמקה <bdi>{b.selected}</bdi>. טרם התקבל סיכום מחקר תואם לסגירה זו.</div>}
+      {review?<ReviewPanel a={review} onPick={onPick}/>:b.selected&&<div className="m14-note">נבחרה להעמקה <bdi>{b.selected}</bdi>. טרם התקבל סיכום מחקר תואם לסגירה זו.</div>}
       <div className="m14-context">
         <span>רשימת מעקב · שינוי במחיר לבדו אינו מעיד על שינוי בתזה.</span>
         <details><summary>איך נבחרו המניות?</summary>
@@ -148,7 +137,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
         </details>
       </div>
     </>}
-    <div className="m14-history">{b.archived?<a href="/">חזרה לסריקה העדכנית</a>:<a href="/?brief=2026-12-23">תדריך שמור ודוחות הסוכנים · 23.12.2026</a>}</div>
+    <div className="m14-history">{b.archived?<a href="/">חזרה לסריקה העדכנית</a>:<a href="/?brief=2026-12-23">תדריך שמור · 23.12.2026</a>}</div>
     <AllRows b={b} onPick={onPick}/>
   </section>
 }

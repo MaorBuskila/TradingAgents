@@ -1,6 +1,7 @@
+import {SYMBOLS} from '../../../lib/alpaca/adapter.mjs'
 import {env} from 'cloudflare:workers'
 import {getChatGPTUser} from '../../chatgpt-auth'
-import {brief,saveReviewed} from '../../../lib/morning14/review.mjs'
+import {brief,saveReviewed,stockReview} from '../../../lib/morning14/review.mjs'
 export const dynamic='force-dynamic'
 const answer=(body:unknown,status=200)=>Response.json(body,{status,headers:{
   'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'
@@ -12,6 +13,12 @@ function service(r:Request){
 export async function GET(r:Request){
   if(!service(r)&&!import.meta.env.DEV&&!await getChatGPTUser())return answer({error:'sign_in_required'},401)
   const q=new URL(r.url).searchParams,day=q.get('day')
+  const symbol=q.get('symbol')
+  if(symbol!==null){
+    if(q.size!==1||!SYMBOLS.includes(symbol))return answer({error:'invalid_symbol'},400)
+    try{return answer({symbol,review:await stockReview(env.DB,symbol)})}
+    catch{return answer({error:'stock_review_unavailable'},503)}
+  }
   if(q.size && (q.size!==1||!day||!/^\d{4}-\d\d-\d\d$/.test(day)))return answer({error:'invalid_day'},400)
   try{
     const data=await brief(env.DB,day)

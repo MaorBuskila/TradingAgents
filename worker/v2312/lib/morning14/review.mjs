@@ -1,4 +1,5 @@
 import {ROLES,roleAudit} from '../alpaca/agents.mjs'
+import {SYMBOLS} from '../alpaca/adapter.mjs'
 import {current} from './brief.mjs'
 
 // Host-supplied, content-addressed release. Raw research is never in source.
@@ -57,4 +58,20 @@ export async function brief(db,day,now=Date.now()){
       b.analysis=cached.analysis
   }
   return b
+}
+
+// Stock-specific lookup is independent of today's scan result. Only approved,
+// dated research can be returned, and never the report of another symbol.
+export async function stockReview(db,symbol,now=Date.now()){
+  if(!SYMBOLS.includes(symbol))throw Error('invalid_symbol')
+  const row=await db.prepare(
+    "SELECT day,snapshot FROM ta_morning14 WHERE digest=? AND json_extract(snapshot,'$.analysis.symbol')=? ORDER BY day DESC LIMIT 1"
+  ).bind(approved,symbol).first()
+  if(!row)return null
+  const b=JSON.parse(row.snapshot), a=b.analysis
+  const ids=a?.reports?.map(r=>r.id)
+  if(b.day!==row.day||b.selected!==symbol||a?.symbol!==symbol||b.gate!=='Wait'||
+      b.trading_approved!==false||!Array.isArray(ids)||ids.length!==ROLES.length||
+      !ROLES.every((id,i)=>ids[i]===id)||!(Date.parse(a.observedAt)<=now))throw Error('invalid_review')
+  return {symbol,day:b.day,gate:b.gate,trading_approved:false,analysis:a}
 }

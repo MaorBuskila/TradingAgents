@@ -189,7 +189,7 @@ export default function Panel(){
     {!rows.length&&<div className="ta-none">אין מניות התואמות לסינון. <button className="ta-link" onClick={()=>{setFilter('all');setQuery('')}}>ניקוי סינון</button></div>}
    </section>}
    </details>
-   <footer><bdi>TradingAgents Dev · v23.14</bdi><span>בדיקה היסטורית ממקור יחיד · ללא ביצוע מסחר</span></footer>
+   <footer><bdi>TradingAgents Dev · v23.15</bdi><span>בדיקה היסטורית ממקור יחיד · ללא ביצוע מסחר</span></footer>
   </main>
  </div>
 }
