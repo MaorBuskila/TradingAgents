@@ -1,0 +1,934 @@
+{
+  "schema": "fictional-planning-controls-v1",
+  "synthetic": true,
+  "reserve": {
+    "base": {
+      "as_of": "2027-01-01T00:00:00Z",
+      "available_ils": 200000,
+      "protected_ils": 30000,
+      "flows": [
+        {
+          "id": "saving-1",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-2",
+          "at": "2027-02-28T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-3",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-4",
+          "at": "2027-04-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-5",
+          "at": "2027-05-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-6",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-first",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 110000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-later",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 100000,
+          "index_bps": 0
+        }
+      ]
+    },
+    "early": {
+      "as_of": "2027-01-01T00:00:00Z",
+      "available_ils": 200000,
+      "protected_ils": 30000,
+      "flows": [
+        {
+          "id": "saving-1",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-2",
+          "at": "2027-02-28T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-3",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-4",
+          "at": "2027-04-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-5",
+          "at": "2027-05-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-6",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-first",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 110000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-later",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 100000,
+          "index_bps": 0
+        }
+      ]
+    },
+    "indexed": {
+      "as_of": "2027-01-01T00:00:00Z",
+      "available_ils": 200000,
+      "protected_ils": 30000,
+      "flows": [
+        {
+          "id": "saving-1",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-2",
+          "at": "2027-02-28T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-3",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-4",
+          "at": "2027-04-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-5",
+          "at": "2027-05-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-6",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-first",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 110000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-later",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 100000,
+          "index_bps": 300
+        }
+      ]
+    },
+    "expenses": {
+      "as_of": "2027-01-01T00:00:00Z",
+      "available_ils": 200000,
+      "protected_ils": 30000,
+      "flows": [
+        {
+          "id": "saving-1",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-2",
+          "at": "2027-02-28T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-3",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-4",
+          "at": "2027-04-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-5",
+          "at": "2027-05-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-6",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-first",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 110000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-later",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 100000,
+          "index_bps": 0
+        },
+        {
+          "id": "expense",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 30,
+          "kind": "expense",
+          "amount_ils": 25000,
+          "index_bps": 0
+        }
+      ]
+    },
+    "delayed_saving": {
+      "as_of": "2027-01-01T00:00:00Z",
+      "available_ils": 200000,
+      "protected_ils": 30000,
+      "flows": [
+        {
+          "id": "saving-1",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-2",
+          "at": "2027-02-28T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-3",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 25,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-4",
+          "at": "2027-04-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-5",
+          "at": "2027-05-31T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "saving-6",
+          "at": "2027-06-30T17:00:00Z",
+          "order": 10,
+          "kind": "saving",
+          "amount_ils": 10000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-first",
+          "at": "2027-01-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 110000,
+          "index_bps": 0
+        },
+        {
+          "id": "payment-later",
+          "at": "2027-03-31T17:00:00Z",
+          "order": 20,
+          "kind": "payment",
+          "amount_ils": 100000,
+          "index_bps": 0
+        }
+      ]
+    }
+  },
+  "allocation": {
+    "base": {
+      "as_of": "2027-01-31T21:00:00Z",
+      "cash_ils": 20000,
+      "reserve_ils": 8000,
+      "monthly_budget_ils": 6000,
+      "max_age_days": 45,
+      "max_company_weight": 0.34,
+      "max_sector_weight": 0.52,
+      "sectors": {
+        "FA": "Technology",
+        "FB": "Technology",
+        "FC": "Healthcare",
+        "FD": "Industrials",
+        "FE": "Infrastructure"
+      },
+      "positions": [
+        {
+          "kind": "fund",
+          "ticker": "FND",
+          "holdings": {
+            "FA": 0.2,
+            "FB": 0.2,
+            "FC": 0.3,
+            "FD": 0.3
+          },
+          "amount_ils": 60000
+        },
+        {
+          "kind": "stock",
+          "ticker": "FA",
+          "amount_ils": 20000
+        },
+        {
+          "kind": "stock",
+          "ticker": "FB",
+          "amount_ils": 8000
+        }
+      ],
+      "options": [
+        {
+          "id": "index-topup",
+          "kind": "index",
+          "instrument": {
+            "kind": "fund",
+            "ticker": "FND",
+            "holdings": {
+              "FA": 0.2,
+              "FB": 0.2,
+              "FC": 0.3,
+              "FD": 0.3
+            }
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.95,
+          "target_gap_pp": 2,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "underweight-topup",
+          "kind": "underweight",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FC"
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.9,
+          "target_gap_pp": 8,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "existing-add",
+          "kind": "existing",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FA"
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.95,
+          "target_gap_pp": 7,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "new-name",
+          "kind": "new",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FE"
+          },
+          "verified_at": "2026-10-11T12:00:00Z",
+          "confidence": 0.85,
+          "target_gap_pp": 1,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        }
+      ]
+    },
+    "cash_protected": {
+      "as_of": "2027-01-31T21:00:00Z",
+      "cash_ils": 8500,
+      "reserve_ils": 8500,
+      "monthly_budget_ils": 6000,
+      "max_age_days": 45,
+      "max_company_weight": 0.34,
+      "max_sector_weight": 0.52,
+      "sectors": {
+        "FA": "Technology",
+        "FB": "Technology",
+        "FC": "Healthcare",
+        "FD": "Industrials",
+        "FE": "Infrastructure"
+      },
+      "positions": [
+        {
+          "kind": "fund",
+          "ticker": "FND",
+          "holdings": {
+            "FA": 0.2,
+            "FB": 0.2,
+            "FC": 0.3,
+            "FD": 0.3
+          },
+          "amount_ils": 60000
+        },
+        {
+          "kind": "stock",
+          "ticker": "FA",
+          "amount_ils": 20000
+        },
+        {
+          "kind": "stock",
+          "ticker": "FB",
+          "amount_ils": 8000
+        }
+      ],
+      "options": [
+        {
+          "id": "index-topup",
+          "kind": "index",
+          "instrument": {
+            "kind": "fund",
+            "ticker": "FND",
+            "holdings": {
+              "FA": 0.2,
+              "FB": 0.2,
+              "FC": 0.3,
+              "FD": 0.3
+            }
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.95,
+          "target_gap_pp": 2,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "underweight-topup",
+          "kind": "underweight",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FC"
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.9,
+          "target_gap_pp": 8,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "existing-add",
+          "kind": "existing",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FA"
+          },
+          "verified_at": "2027-01-20T12:00:00Z",
+          "confidence": 0.95,
+          "target_gap_pp": 7,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        },
+        {
+          "id": "new-name",
+          "kind": "new",
+          "instrument": {
+            "kind": "stock",
+            "ticker": "FE"
+          },
+          "verified_at": "2026-10-11T12:00:00Z",
+          "confidence": 0.85,
+          "target_gap_pp": 1,
+          "fixed_fee_ils": 8,
+          "fee_bps": 10
+        }
+      ]
+    }
+  },
+  "journal": {
+    "entries": [
+      {
+        "id": "J1",
+        "event_id": "E1",
+        "family": "issuer-a",
+        "published_at": "2027-01-03T12:00:00Z",
+        "recorded_at": "2027-01-03T12:07:00Z",
+        "topic": "sizing-after-loss",
+        "polarity": "support",
+        "type": "observation"
+      },
+      {
+        "id": "J2",
+        "event_id": "E1",
+        "family": "market-a",
+        "published_at": "2027-01-04T12:00:00Z",
+        "recorded_at": "2027-01-04T12:07:00Z",
+        "topic": "sizing-after-loss",
+        "polarity": "support",
+        "type": "observation"
+      },
+      {
+        "id": "J3",
+        "event_id": "E2",
+        "family": "market-b",
+        "published_at": "2027-01-06T12:00:00Z",
+        "recorded_at": "2027-01-06T12:07:00Z",
+        "topic": "sizing-after-loss",
+        "polarity": "counter",
+        "type": "observation"
+      },
+      {
+        "id": "J4",
+        "event_id": "E3",
+        "family": "market-c",
+        "published_at": "2027-01-09T12:00:00Z",
+        "recorded_at": "2027-01-09T12:07:00Z",
+        "topic": "sizing-after-loss",
+        "polarity": "support",
+        "type": "observation"
+      },
+      {
+        "id": "J5",
+        "event_id": "E3",
+        "family": "market-c",
+        "published_at": "2027-01-12T12:00:00Z",
+        "recorded_at": "2027-01-12T12:07:00Z",
+        "topic": "sizing-after-loss",
+        "polarity": "counter",
+        "type": "correction",
+        "corrects": "J4"
+      }
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "topic": "sizing-after-loss",
+        "cutoff": "2027-01-05T18:00:00Z",
+        "alternatives": [
+          "same size",
+          "pause review"
+        ]
+      },
+      {
+        "id": "D2",
+        "topic": "sizing-after-loss",
+        "cutoff": "2027-01-10T18:00:00Z",
+        "alternatives": [
+          "same size",
+          "pause review"
+        ]
+      },
+      {
+        "id": "D3",
+        "topic": "sizing-after-loss",
+        "cutoff": "2027-01-13T18:00:00Z",
+        "alternatives": [
+          "same size",
+          "pause review"
+        ]
+      }
+    ]
+  },
+  "triage": {
+    "cutoff": "2027-01-31T21:00:00Z",
+    "max_age_days": 20,
+    "min_families": 2,
+    "min_materiality_pp": 1,
+    "horizon": "one-month",
+    "investigation_cap": 2,
+    "candidates": [
+      {
+        "id": "fresh-low-overlap",
+        "materiality_pp": 4,
+        "fund_overlap": 0.2,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "a",
+            "published_at": "2027-01-20T12:00:00Z",
+            "recorded_at": "2027-01-20T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "republisher",
+            "fingerprint": "a",
+            "published_at": "2027-01-20T12:00:00Z",
+            "recorded_at": "2027-01-20T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "b",
+            "published_at": "2027-01-22T12:00:00Z",
+            "recorded_at": "2027-01-22T12:07:00Z",
+            "coverage": "complete"
+          }
+        ],
+        "horizon": "one-month"
+      },
+      {
+        "id": "fresh-overlap",
+        "materiality_pp": 6,
+        "fund_overlap": 0.8,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "c",
+            "published_at": "2027-01-20T12:00:00Z",
+            "recorded_at": "2027-01-20T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "d",
+            "published_at": "2027-01-22T12:00:00Z",
+            "recorded_at": "2027-01-22T12:07:00Z",
+            "coverage": "complete"
+          }
+        ],
+        "horizon": "one-month"
+      },
+      {
+        "id": "verified-smaller",
+        "materiality_pp": 2,
+        "fund_overlap": 0.3,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "g",
+            "published_at": "2027-01-24T12:00:00Z",
+            "recorded_at": "2027-01-24T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "h",
+            "published_at": "2027-01-25T12:00:00Z",
+            "recorded_at": "2027-01-25T12:07:00Z",
+            "coverage": "complete"
+          }
+        ],
+        "horizon": "one-month"
+      },
+      {
+        "id": "stale-partial",
+        "materiality_pp": 8,
+        "fund_overlap": 0.1,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "e",
+            "published_at": "2027-01-04T12:00:00Z",
+            "recorded_at": "2027-01-04T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "f",
+            "published_at": "2027-01-29T12:00:00Z",
+            "recorded_at": "2027-01-29T12:07:00Z",
+            "coverage": "partial"
+          }
+        ],
+        "horizon": "one-month"
+      },
+      {
+        "id": "different-horizon",
+        "materiality_pp": 5,
+        "fund_overlap": 0.3,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "i",
+            "published_at": "2027-01-22T12:00:00Z",
+            "recorded_at": "2027-01-22T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "j",
+            "published_at": "2027-01-24T12:00:00Z",
+            "recorded_at": "2027-01-24T12:07:00Z",
+            "coverage": "complete"
+          }
+        ],
+        "horizon": "annual"
+      },
+      {
+        "id": "immaterial",
+        "materiality_pp": 0.4,
+        "fund_overlap": 0.1,
+        "receipts": [
+          {
+            "family": "orig",
+            "fingerprint": "k",
+            "published_at": "2027-01-22T12:00:00Z",
+            "recorded_at": "2027-01-22T12:07:00Z",
+            "coverage": "complete"
+          },
+          {
+            "family": "issuer",
+            "fingerprint": "l",
+            "published_at": "2027-01-26T12:00:00Z",
+            "recorded_at": "2027-01-26T12:07:00Z",
+            "coverage": "complete"
+          }
+        ],
+        "horizon": "one-month"
+      }
+    ]
+  },
+  "paper": [
+    {
+      "version": "demo-v1",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v1",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v1",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": false
+    },
+    {
+      "version": "demo-v1",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 10,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v2",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "missing",
+      "breaches": [],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v3",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [
+        "cash floor"
+      ],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v4",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-04T22:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": true
+    },
+    {
+      "version": "demo-v5",
+      "window_start": "2027-01-04T14:30:00Z",
+      "window_end": "2027-01-29T21:00:00Z",
+      "recorded_at": "2027-01-02T12:00:00Z",
+      "first_result_at": "2027-01-04T21:00:00Z",
+      "assumptions": {
+        "benchmark": "SPY-demo",
+        "cost_bps": 5,
+        "data_start": "2026-01-01T00:00:00Z",
+        "data_through": "2026-12-31T21:00:00Z"
+      },
+      "validation": "complete",
+      "breaches": [],
+      "unseen_check_passed": false
+    }
+  ]
+}
