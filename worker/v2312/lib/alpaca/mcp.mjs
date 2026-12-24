@@ -5,6 +5,9 @@ import { SYMBOLS } from './adapter.mjs'
 import { ROLES } from './agents.mjs'
 import { progress, collect, inputs, roleInput } from './suite.mjs'
 
+import {bundle13,role13} from '../research13/bridge.mjs'
+import {coverage,sample} from '../research13/store.mjs'
+const panel13='get_v2313_coverage',agent13='get_v2313_agent_inputs',single13='get_v2313_role_input',run13='collect_v2313_research'
 const schema = { type:'object', properties:{}, additionalProperties:false }
 const read = 'get_dev_alpaca_panel'
 const check = 'check_dev_alpaca_50'
@@ -31,6 +34,14 @@ const tools = [
     inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:readOnly },
   { name:roleTool, description:'Prepare input for a single Maor research role. Get the ordered graph from get_v2312_agent_inputs first, then pass prior reports for all preceding roles of this symbol and session. Returns research material only.',
     inputSchema:{...schema,properties:{symbol:ticker,role,prior},required:['symbol','role']},annotations:readOnly },
+  {name:panel13,description:'Read last stored research coverage on 50 stocks. Research snapshots only. No provider requests.',
+    inputSchema:schema,annotations:readOnly},
+  {name:agent13,description:'Get current Maor evidence for a single stock. Separate news and filings from historical bars, external estimates from verified sentiment, and timestamps from the current decision.',
+    inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:readOnly},
+  {name:single13,description:'Read role-specific v23.13 research. Use prior outputs for this ticker from the same research run only. No orders.',
+    inputSchema:{...schema,properties:{symbol:ticker,role,prior},required:['symbol','role']},annotations:readOnly},
+  {name:run13,description:'On-demand, collect free research for one fixed stock in private Dev only. Separate from price study. Does not schedule further work, trade, or accept dates.',
+    inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
 ]
 const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' }
 const json = obj => Response.json(obj,{headers})
@@ -53,10 +64,10 @@ function errorCode(code) {
 }
 function validArguments(name, args={}) {
   if (!record(args)) return false
-  if ([read,check,statusTool,collectTool].includes(name)) return Object.keys(args).length===0
+  if ([read,check,statusTool,collectTool,panel13].includes(name)) return Object.keys(args).length===0
   if (!SYMBOLS.includes(args.symbol)) return false
-  if (name===inputsTool) return Object.keys(args).length===1
-  if (name!==roleTool || !ROLES.includes(args.role) ||
+  if ([inputsTool,agent13,run13].includes(name)) return Object.keys(args).length===1
+  if (![roleTool,single13].includes(name) || !ROLES.includes(args.role) ||
       Object.keys(args).some(k=>!['symbol','role','prior'].includes(k))) return false
   return args.prior===undefined || (record(args.prior) &&
     Object.entries(args.prior).every(([key,v])=>ROLES.includes(key) &&
@@ -110,6 +121,10 @@ export async function handleMcp(request,env) {
   const run = params.name === check
   try {
     // A scheduled call never forwards the RPC body to the clock or transport.
+    if (params.name===panel13) return output(id,await coverage(env))
+    if (params.name===agent13) return output(id,await bundle13(env,symbol))
+    if (params.name===single13) return output(id,await role13(env,symbol,role,prior))
+    if (params.name===run13) return output(id,await sample(env,symbol))
     if (params.name===statusTool) return output(id,await progress(env))
     if (params.name===collectTool) {
       const data = await collect(env)
