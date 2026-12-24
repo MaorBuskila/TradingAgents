@@ -1,4 +1,4 @@
-# SEC quarterly evidence · v22.7
+# SEC quarterly and annual evidence
 
 This opt-in collector is read-only. No provider settings, application defaults, runs or scheduled jobs are modified. Call it from an isolated research worker with Python 3.12, requests and lxml (tested with lxml 6.1.1). The last package parses earnings exhibits. The primary filings use the Python XML parser.
 
@@ -21,3 +21,13 @@ For fresh data omit archive and pass the operator's organization and contact ema
 5. Strict capex means cash paid to acquire PP&E, recorded as a positive amount. Strict FCF is operating cash flow less that standalone amount. Keep combined productive-asset purchases separate. NVIDIA's issuer-defined non-GAAP FCF is a different field, retained only with all three component rows and matching arithmetic. Its quarterly cash-flow figure takes priority over a cumulative difference if the discrepancy is at most one million USD, the published precision of that supported table. The alternate calculation, inputs and discrepancy remain visible.
 
 The packet exposes status, issues, period age and fields. Verified means the required fields are covered and the checks completed. Missing inputs, missing required fields or a report period older than 135 calendar days yield partial coverage. The age rule is a research setting. Optional issuer-specific fields may be null. The tests are offline and can be run via `python -m pytest -q tests/test_dq_sec.py`.
+
+## Frozen annual statements
+
+Use `collect(symbol, cutoff, archive=path, cik=cik, period="annual")` for a separate statement packet. It selects the latest accepted 10-K fiscal year and checks the preceding accepted 10-K to establish the start of the fiscal year. The cash and debt facts use the fiscal year-end balance. Revenue, net income, diluted EPS and operating cash flow must cover the entire fiscal duration for the same report accession. The collector uses exact SEC acceptance time, fiscal dates, filing date and currency. It withholds incomplete or ambiguous fiscal periods, amended reports that need review, and statements with a verified conflict. Strict capex and FCF can be unavailable for a valid fiscal year. Combined productive asset purchases remain a distinct measure. The annual age limit is an explicit research setting in `dq_sec._ANNUAL_AGE_LIMIT`. It is set to 470 calendar days to cover a fiscal year of up to 380 days plus 90 days of filing allowance. The collector records the age and the adapter withholds stale annual statements.
+
+Pass `--annual-sec-archive` alongside the frozen `--archive` when running `scripts/dq_v228.py` to attach the annual packet to `inputs.json` and produce `annual-coverage.json`. `PanelInputs` uses it for balance sheet, cash flow and income statement calls specifying `annual` and the bundle's exact decision date. Each response lists its populated fields and missing fields. The normal quarterly and legacy frozen paths retain their existing response format.
+
+The reviewed AMZN and QCOM debt disclosures use their filing notes to reconcile different measurement bases. AMZN's debt face value is bridged to term-debt carrying value using the disclosed unamortized discount and issuance costs. Short-term borrowings are then added once. QCOM's term principal is bridged through issuance costs and hedge accounting adjustments. Current debt is checked against current term debt plus commercial paper. The reported current and noncurrent amounts are then added once. The reconciliation retains each concept and its provenance. Missing bridge facts in the reviewed filings withhold debt.
+
+`scripts/dq_filing_replay.py --baseline <work28> --sec-archive <snapshot> --out <new-json>` replays the original frozen tool calls, compares the new annual responses with the preserved quarterly path, and reports the debt evidence from the current SEC archive. Tests for the annual collector and adapter are in `tests/test_dq_annual.py`.

@@ -8,6 +8,7 @@ import pandas as pd
 from .data_quality import evaluate
 from .dq_market import instant, NY
 from .dq_news import _sentiment
+from .dq_sec import annual_fields
 from .price_quality import price_csv
 
 GROUPS = {
@@ -15,6 +16,12 @@ GROUPS = {
     "get_cashflow": ("operating_cash_flow", "capex", "fcf", "combined_capex", "issuer_fcf"),
     "get_income_statement": ("revenue", "net_income", "eps"),
 }
+
+
+def annual_statement(method, fields):
+    keys = GROUPS[method]
+    facts = {key: fields[key] for key in keys if key in fields}
+    return dict(period="annual", facts=facts, missing=[key for key in keys if key not in facts])
 
 
 class QualityInputs:
@@ -31,6 +38,13 @@ class QualityInputs:
         # This is a closing-day graph. Do not supply next-day news, scores,
         # filings, counts or decisions to any role, even on a later replay.
         self.media = bundle["media"]
+        self.annual_fields = {}
+        self.annual_issue = None
+        if "annual_sec" in bundle:
+            try:
+                self.annual_fields = annual_fields(bundle["annual_sec"], self.symbol, sec["cik"], self.cutoff)
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+                self.annual_issue = str(exc)
         self.fields = {}
         for name, field in sec["fields"].items():
             if (field.get("value") is not None and sec["status"] not in ("conflict", "blocked")
@@ -61,6 +75,8 @@ class QualityInputs:
             self.wait_reasons.append("quality_checks_unresolved")
         self.trace = dict(quality=card, graph_cutoff=self.cutoff.isoformat(),
                           rows=len(self.frame), priceCheck=self.check, fields=sorted(self.fields))
+        if "annual_sec" in bundle:
+            self.trace["annual"] = dict(fields=sorted(self.annual_fields), issue=self.annual_issue)
         self.folder.mkdir(parents=True, exist_ok=True)
         dt = pd.Timestamp.today()
         for years in (5, 15):
@@ -99,9 +115,15 @@ class QualityInputs:
         if method == "get_news":
             return self._news(*args[1:])
         if method == "get_fundamentals" or method in GROUPS:
-            if method in GROUPS and args[1] != "quarterly":
-                return "Unavailable: quarterly only"
             keys = GROUPS.get(method, sum(GROUPS.values(), ()))
+            if method in GROUPS and args[1:2] != ("quarterly",):
+                if args[1:2] != ("annual",) or not (self.annual_fields or self.annual_issue is not None):
+                    return "Unavailable: quarterly only"
+                if args[2:] != (self.day,):
+                    return "Unavailable: outside verified annual statement cutoff"
+                if self.annual_issue is not None:
+                    return "Unavailable: annual evidence failed validation"
+                return json.dumps(annual_statement(method, self.annual_fields))
             facts = {k: self.fields[k] for k in keys if k in self.fields}
             if facts:
                 return json.dumps(dict(facts=facts, missing=[k for k in keys if k not in facts]))

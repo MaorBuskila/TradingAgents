@@ -1,4 +1,4 @@
-"""Opt-in SEC quarterly evidence. Pass archive=... for strictly offline replay."""
+"""Opt-in SEC statement evidence. Pass archive=... for strictly offline replay."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -25,14 +25,42 @@ _FLOWS = {
     "combined_capex": ("PaymentsToAcquireProductiveAssets",),
 }
 _REQUIRED = ("revenue", "net_income", "eps", "cash", "debt", "operating_cash_flow", "capex", "fcf")
+_ANNUAL_CORE = ("revenue", "net_income", "eps", "cash", "debt", "operating_cash_flow")
+_ANNUAL_AGE_LIMIT = 470
+_ANNUAL_BASES = {
+    "cash": "balance at fiscal year end",
+    "debt": "reported borrowings excluding leases",
+    "combined_capex": "productive asset purchases, not standalone PP&E",
+    "fcf": "fiscal year operating cash flow less cash PP&E purchases",
+}
 _CASH = "CashAndCashEquivalentsAtCarryingValue"
 _DEBT = ("DebtCurrent", "LongTermDebtNoncurrent", "LongTermDebtCurrent", "CommercialPaper",
          "ShortTermBorrowings", "LongTermDebt")
 _TAGS = {_CASH, *_DEBT, *(t for group in _FLOWS.values() for t in group)}
+_FILING_KEYS = ("cik", "form", "accession", "filed", "published_at", "report_date", "url")
+_ACCESSION = r"\d{10}-\d{2}-\d{6}"
+_SEC_FACT_SOURCES = ("SEC CompanyFacts", "SEC inline XBRL", "SEC CompanyFacts + inline XBRL")
+_AMZN = "0001018724"
+_QCOM = "0000804328"
+_CARRYING = "us-gaap:DebtInstrumentCarryingAmount"
+_DISCOUNT = "us-gaap:DebtInstrumentUnamortizedDiscountPremiumNet"
+_FACE = "us-gaap:DebtInstrumentFaceAmount"
+_COSTS = "us-gaap:DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet"
+_HEDGE = "qcom:HedgeAccountingAdjustmentsRelatedToLongTermDebt"
+_TERM_DEBT = "us-gaap:DebtLongtermAndShorttermCombinedAmount"
+_PAPER = "us-gaap:CommercialPaper"
+_DEBT_NOTES = {
+    _AMZN: {_CARRYING: None, _DISCOUNT: ("us-gaap:LongtermDebtTypeAxis", "us-gaap:SeniorNotesMember")},
+    _QCOM: {_FACE: None, _COSTS: None, _HEDGE: None, _TERM_DEBT: None,
+            _PAPER: ("us-gaap:CreditFacilityAxis", "us-gaap:CommercialPaperMember")},
+}
+_REVIEWED_DEBT_ACCESSIONS = {_AMZN: "0001018724-26-000040", _QCOM: "0000804328-26-000128"}
 
 
 class _Conflict(ValueError):
-    pass
+    def __init__(self, message, *, debt=None):
+        super().__init__(message)
+        self.debt = debt
 
 
 def _time(value):
@@ -86,26 +114,34 @@ class _Reader:
             return None
 
 
-def _filings(submission, symbol, cik, cutoff):
+def _eligible_filings(submission, symbol, cik, cutoff, *, annual=False):
     if str(submission["cik"]).zfill(10) != cik or symbol not in submission["tickers"]:
         raise _Conflict("SEC ticker/CIK mismatch")
     rows = submission["filings"]["recent"]
     eligible = []
+    forms = ("10-K", "10-K/A") if annual else ("10-K", "10-Q", "10-K/A", "10-Q/A", "8-K")
     for i, form in enumerate(rows["form"]):
-        if form not in ("10-K", "10-Q", "10-K/A", "10-Q/A", "8-K"):
+        if form not in forms:
             continue
         if form == "8-K" and "2.02" not in rows["items"][i].split(","):
             continue
         filed, end = rows["filingDate"][i], rows["reportDate"][i]
         stamp = rows["acceptanceDateTime"][i]
+        if annual and not stamp and date.fromisoformat(filed) <= cutoff.astimezone(_NY).date():
+            raise _Conflict("Missing exact annual filing acceptance time")
         if not stamp or not end or _time(stamp) > cutoff or date.fromisoformat(filed) > cutoff.astimezone(_NY).date():
             continue
         acc, doc = rows["accessionNumber"][i], rows["primaryDocument"][i]
-        if end > filed or not re.fullmatch(r"\d{10}-\d{2}-\d{6}", acc) or not re.fullmatch(r"[\w.-]+\.html?", doc):
+        if end > filed or not re.fullmatch(_ACCESSION, acc) or not re.fullmatch(r"[\w.-]+\.html?", doc):
             raise ValueError("Invalid SEC filing identity")
         base = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/"
         eligible.append(dict(cik=cik, form=form, accession=acc, filed=filed,
                              published_at=stamp, report_date=end, url=base+doc))
+    return eligible
+
+
+def _filings(submission, symbol, cik, cutoff):
+    eligible = _eligible_filings(submission, symbol, cik, cutoff)
     reports = sorted((r for r in eligible if r["form"] != "8-K"),
                      key=lambda r: (r["report_date"], _time(r["published_at"])), reverse=True)
     if not reports:
@@ -121,20 +157,44 @@ def _filings(submission, symbol, cik, cutoff):
     return current, prior, release
 
 
+def _annual_filings(submission, symbol, cik, cutoff):
+    eligible = _eligible_filings(submission, symbol, cik, cutoff, annual=True)
+    dates = sorted({r["report_date"] for r in eligible}, reverse=True)
+    if len(dates) < 2:
+        raise ValueError("Need the latest and preceding accepted 10-K fiscal period ends")
+    reports = []
+    for end in dates[:2]:
+        candidates = [r for r in eligible if r["report_date"] == end]
+        if len(candidates) != 1 or candidates[0]["form"] != "10-K":
+            raise _Conflict("Review duplicate or amended 10-K before using the fiscal period")
+        reports.append(candidates[0])
+    return reports
+
+
 def _inline(blob, report):
-    """Extract undimensioned consolidated instant/duration USD facts only."""
+    """Extract USD facts and narrowly scoped debt-note reconciliation inputs."""
     if b"<!ENTITY" in blob.upper():
         raise ValueError("Unsupported XML entities")
     root = ET.fromstring(blob)
     contexts, units, result = {}, {}, {}
+    notes = _DEBT_NOTES.get(report["cik"], {})
     for c in root.findall(".//{*}context"):
-        if c.find(".//{*}segment") is not None or c.find(".//{*}scenario") is not None:
+        if c.find(".//{*}scenario") is not None:
             continue
         if c.findtext(".//{*}identifier", "").zfill(10) != report["cik"]:
             continue
+        dimension = None
+        segment = c.find(".//{*}segment")
+        if segment is not None:
+            members = segment.findall("./{*}explicitMember")
+            if len(members) != 1 or len(segment) != 1:
+                continue
+            dimension = (members[0].get("dimension"), members[0].text)
+            if dimension not in notes.values():
+                continue
         end = c.findtext(".//{*}instant") or c.findtext(".//{*}endDate")
         if end == report["report_date"]:
-            contexts[c.get("id")] = c.findtext(".//{*}startDate")
+            contexts[c.get("id")] = c.findtext(".//{*}startDate"), dimension
     for u in root.findall(".//{*}unit"):
         measures = [v.text for v in u.findall(".//{*}measure")]
         if measures == ["iso4217:USD"]:
@@ -142,11 +202,18 @@ def _inline(blob, report):
         elif measures == ["iso4217:USD", "xbrli:shares"] and u.find(".//{*}divide") is not None:
             units[u.get("id")] = "USD/shares"
     for e in root.findall(".//{*}nonFraction"):
-        if not e.get("name", "").startswith("us-gaap:"):
-            continue
-        tag = e.get("name").removeprefix("us-gaap:")
+        name = e.get("name", "")
         context = e.get("contextRef")
-        if tag not in _TAGS or context not in contexts or units.get(e.get("unitRef")) != _unit(tag):
+        if context not in contexts:
+            continue
+        start, dimension = contexts[context]
+        if name in notes and start is None and dimension == notes[name]:
+            tag = name
+        elif name.startswith("us-gaap:") and dimension is None and name.removeprefix("us-gaap:") in _TAGS:
+            tag = name.removeprefix("us-gaap:")
+        else:
+            continue
+        if units.get(e.get("unitRef")) != _unit(tag):
             continue
         text = "".join(e.itertext()).replace(",", "").strip()
         fmt = e.get("format", "").split(":")[-1]
@@ -161,7 +228,7 @@ def _inline(blob, report):
         if abs(scale) > 15 or abs(precision) > 15:
             continue
         value = Decimal(text).scaleb(scale) * (-1 if e.get("sign") == "-" else 1)
-        key = (tag, contexts[context])
+        key = (tag, start)
         if key in result:
             prev, digits = result[key]
             if abs(prev - value) > Decimal(".5").scaleb(-min(precision, digits)):
@@ -206,6 +273,9 @@ def _load(reader, report, facts, issues):
         source = ("SEC CompanyFacts + inline XBRL" if key in values and key in inline else
                   "SEC CompanyFacts" if key in values else "SEC inline XBRL")
         out[key] = _evidence(report, tag, start, values.get(key, inline.get(key)), source)
+        dimension = _DEBT_NOTES.get(report["cik"], {}).get(tag)
+        if dimension:
+            out[key]["dimensions"] = dict([dimension])
     return out
 
 
@@ -217,28 +287,57 @@ def _field(parts, value, basis, start=None):
                 source=first["source"] if len(parts) == 1 else "Derived from SEC filings", sources=parts)
 
 
-def _debt(current):
+def _debt(current, report=None):
     """Carrying amounts of reported borrowings, excluding lease liabilities."""
-    cur, long, due, paper, short, total = [current.get((tag, None)) for tag in _DEBT]
-    if any(v and v["value"] < 0 for v in (cur, long, due, paper, short, total)):
-        raise _Conflict("Negative debt carrying amount")
-    if total and long and due and total["value"] != long["value"] + due["value"]:
-        raise _Conflict("Debt components do not reconcile")
+    components = [current[(tag, None)] for tag in _DEBT if (tag, None) in current]
+    cur, long, due, paper, short, total = (current.get((tag, None)) for tag in _DEBT)
+    if any(v["value"] < 0 for v in components):
+        raise _Conflict("Negative debt carrying amount", debt=components)
+    mismatch = total and long and due and total["value"] != long["value"] + due["value"]
+    reviewed = bool(report and _REVIEWED_DEBT_ACCESSIONS.get(report["cik"]) == report["accession"])
+    if reviewed and not (total and long and due):
+        raise _Conflict("Missing term-debt carrying comparison for reviewed filing", debt=components)
+    short_term = short or paper
     if cur and long:
         if any(x and x["value"] > cur["value"] for x in (due, paper, short)):
-            raise _Conflict("Current debt component exceeds reported total")
+            raise _Conflict("Current debt component exceeds reported total", debt=components)
         parts = [cur, long]
     elif due and long:
         parts = [due, long]
-        if short or paper:
-            parts.append(short or paper)  # short-term aggregate can include commercial paper
+        if short_term:
+            parts.append(short_term)
     elif total:
         parts = [total]
-        if short or paper:
-            parts.append(short or paper)
+        if short_term:
+            parts.append(short_term)
     else:
         return None
-    return _field(parts, sum(v["value"] for v in parts), "reported borrowings excluding leases")
+    field = _field(parts, sum(v["value"] for v in parts), "reported borrowings excluding leases")
+    if mismatch or reviewed:
+        cik = total["cik"]
+        notes = {tag: current[(tag, None)] for tag in _DEBT_NOTES.get(cik, {}) if (tag, None) in current}
+        evidence = components + list(notes.values())
+        if (set(notes) != set(_DEBT_NOTES.get(cik, {}))
+                or not all("inline XBRL" in part["source"] for part in evidence)
+                or any(part["value"] < 0 for part in notes.values())):
+            raise _Conflict("Debt components do not reconcile", debt=evidence)
+        term_debt = long["value"] + due["value"]
+        numbers = {tag: note["value"] for tag, note in notes.items()}
+        if (cik == _AMZN and not cur and short and (not paper or paper["value"] == 0)
+                and numbers[_CARRYING] == long["value"]
+                and total["value"] - numbers[_DISCOUNT] == term_debt):
+            explanation = "Note face value less unamortized discount and issuance costs equals term-debt carrying amount"
+        elif (cik == _QCOM and cur and (not short or short["value"] == numbers[_PAPER])
+              and (not paper or paper["value"] == numbers[_PAPER])
+              and total["value"] == long["value"] and numbers[_TERM_DEBT] == term_debt
+              and numbers[_FACE] - numbers[_COSTS] - numbers[_HEDGE] == term_debt
+              and cur["value"] == due["value"] + numbers[_PAPER]):
+            explanation = "Term debt reconciles to the notes after costs and hedge adjustments; current debt also includes commercial paper"
+        else:
+            raise _Conflict("Debt components do not reconcile", debt=evidence)
+        field["diagnostics"] = dict(components=evidence, term_debt_carrying_amount=term_debt,
+                                    explanation=explanation)
+    return field
 
 
 def _flow(current, prior, tags, start, end):
@@ -349,11 +448,7 @@ def _release(reader, filing, start, end, issues):
     return data
 
 
-def _quarter(reader, cutoff, cik, issues):
-    sub = reader.read_json("submissions.json", f"https://data.sec.gov/submissions/CIK{cik}.json")
-    if not sub:
-        raise ValueError("Submissions unavailable, cannot verify accession acceptance times")
-    report, previous, exhibit = _filings(sub, reader.symbol, cik, cutoff)
+def _company_facts(reader, cik, issues):
     endpoint = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
     cf = reader.read_json("companyfacts.json", endpoint)
     if cf and str(cf["cik"]).zfill(10) != cik:
@@ -361,6 +456,12 @@ def _quarter(reader, cutoff, cik, issues):
     facts = (cf or {}).get("facts", {}).get("us-gaap", {})
     if not facts:
         issues.append("CompanyFacts unavailable, using SEC filing fallback")
+    return facts
+
+
+def _quarter(reader, cutoff, cik, issues, submission):
+    report, previous, exhibit = _filings(submission, reader.symbol, cik, cutoff)
+    facts = _company_facts(reader, cik, issues)
     current = _load(reader, report, facts, issues)
     if not current:
         raise ValueError("No supported facts in latest filing")
@@ -379,7 +480,7 @@ def _quarter(reader, cutoff, cik, issues):
     out = {}
     if cash := current.get((_CASH, None)):
         out["cash"] = _field([cash], cash["value"], "balance at period end")
-    if debt := _debt(current):
+    if debt := _debt(current, report):
         out["debt"] = debt
     if start:
         for name, tags in _FLOWS.items():
@@ -416,8 +517,136 @@ def _quarter(reader, cutoff, cik, issues):
                 stale=age > 135, status="partial" if issues else "verified")
 
 
-def collect(symbol, as_of, *, archive=None, user_agent=None, cik=None):
+def _fiscal_year(report, prior, cik, cutoff):
+    """Bind the full fiscal year to two consecutive, accepted 10-K end dates."""
+    for filing in (report, prior):
+        accession = filing["accession"]
+        if not re.fullmatch(_ACCESSION, accession) or filing["cik"] != cik or filing["form"] != "10-K":
+            raise ValueError("Invalid annual filing identity")
+        directory = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/"
+        end, filed = date.fromisoformat(filing["report_date"]), date.fromisoformat(filing["filed"])
+        accepted = _time(filing["published_at"])
+        if (not re.fullmatch(re.escape(directory) + r"[\w.-]+\.html?", filing["url"])
+                or end > accepted.astimezone(_NY).date() or end > filed or accepted > cutoff
+                or filed > cutoff.astimezone(_NY).date()):
+            raise ValueError("Invalid annual filing date, acceptance time or primary document")
+    end, previous_end = (date.fromisoformat(v["report_date"]) for v in (report, prior))
+    if (report["accession"] == prior["accession"] or not 350 <= (end - previous_end).days <= 380
+            or _time(prior["published_at"]) >= _time(report["published_at"])):
+        raise ValueError("Annual report dates do not establish a full fiscal year")
+    return (previous_end + timedelta(days=1)).isoformat(), end.isoformat()
+
+
+def _annual(reader, cutoff, cik, issues, submission):
+    report, prior = _annual_filings(submission, reader.symbol, cik, cutoff)
+    start, end = _fiscal_year(report, prior, cik, cutoff)
+    current = _load(reader, report, _company_facts(reader, cik, issues), issues)
+    fields = {}
+    if cash := current.get((_CASH, None)):
+        fields["cash"] = _field([cash], cash["value"], _ANNUAL_BASES["cash"])
+    if debt := _debt(current, report):
+        fields["debt"] = debt
+    for key, tags in _FLOWS.items():
+        candidates = [current[(tag, start)] for tag in tags if (tag, start) in current]
+        if not candidates:
+            continue
+        if len({candidate["value"] for candidate in candidates}) != 1:
+            raise _Conflict(f"Conflicting annual concepts for {key}")
+        value = candidates[0]["value"]
+        basis = _ANNUAL_BASES.get(key, "reported fiscal year")
+        fields[key] = _field(candidates[:1], value, basis, start)
+    missing = [key for key in _ANNUAL_CORE if key not in fields]
+    if missing:
+        raise ValueError("Incomplete fiscal year statements: " + ", ".join(missing))
+    if "capex" in fields:
+        op, capex = fields["operating_cash_flow"], fields["capex"]
+        if capex["value"] < 0:
+            raise _Conflict("Unexpected negative PP&E purchase amount")
+        fields["fcf"] = _field(op["sources"] + capex["sources"], op["value"] - capex["value"],
+                               _ANNUAL_BASES["fcf"], start)
+    else:
+        issues.append("Unavailable fiscal year fields: capex, fcf")
+    age = (cutoff.astimezone(_NY).date() - date.fromisoformat(end)).days
+    stale = age > _ANNUAL_AGE_LIMIT
+    if stale:
+        issues.append(f"Latest annual period ended more than {_ANNUAL_AGE_LIMIT} days before cutoff")
+    return dict(fields=fields, filing=report, prior_filing=prior, period_start=start,
+                period_end=end, period_age_days=age, stale=stale, status="partial" if issues else "verified")
+
+
+def annual_fields(packet, symbol, cik, cutoff):
+    """Check the independent annual packet before it is passed to an offline graph."""
+    if (packet["symbol"] != symbol or packet["cik"] != cik or packet["period"] != "annual"
+            or _time(packet["as_of"]) != cutoff or packet["status"] not in ("verified", "partial")):
+        raise ValueError("Annual packet has a different identity, cutoff or unresolved filing status")
+    report, prior = packet["filing"], packet["prior_filing"]
+    start, end = _fiscal_year(report, prior, cik, cutoff)
+    if (packet["period_start"], packet["period_end"]) != (start, end):
+        raise ValueError("Annual packet has inconsistent fiscal dates")
+    age = (cutoff.astimezone(_NY).date() - date.fromisoformat(end)).days
+    if age > _ANNUAL_AGE_LIMIT or age != packet["period_age_days"] or packet["stale"] is not False:
+        raise ValueError("Annual packet is stale or has an inconsistent age")
+    fields = packet["fields"]
+    if any(fields.get(key, {}).get("value") is None for key in _ANNUAL_CORE):
+        raise ValueError("Incomplete fiscal year statements")
+    concepts = {**_FLOWS, "cash": (_CASH,), "debt": _DEBT,
+                "fcf": _FLOWS["operating_cash_flow"] + _FLOWS["capex"]}
+    out = {}
+    for name, tags in concepts.items():
+        field = fields.get(name, {})
+        value = field.get("value")
+        if value is None:
+            continue
+        field_start = None if name in ("cash", "debt") else start
+        unit = _unit(tags[0])
+        if (type(value) not in (int, float) or not math.isfinite(value) or field["period_start"] != field_start
+                or field["period_end"] != end or field["unit"] != unit
+                or field["basis"] != _ANNUAL_BASES.get(name, "reported fiscal year")
+                or any(field[k] != report[k] for k in ("accession", "published_at", "url"))):
+            raise ValueError(f"Invalid annual field {name}")
+        parts = field["sources"]
+        for part in parts:
+            if (any(part[k] != report[k] for k in _FILING_KEYS) or part["tag"] not in tags
+                    or part["unit"] != unit or part["period_start"] != field_start or part["period_end"] != end
+                    or type(part["value"]) not in (int, float) or not math.isfinite(part["value"])
+                    or part["source"] not in _SEC_FACT_SOURCES or part.get("dimensions") is not None):
+                raise ValueError(f"Invalid annual provenance for {name}")
+        if name == "debt":
+            components = field.get("diagnostics", {}).get("components", parts)
+            notes = _DEBT_NOTES.get(cik, {})
+            indexed = {}
+            for part in components:
+                tag = part["tag"]
+                dimension = notes.get(tag)
+                if (any(part[k] != report[k] for k in _FILING_KEYS) or part["unit"] != unit
+                        or part["period_start"] is not None or part["period_end"] != end
+                        or type(part["value"]) not in (int, float) or not math.isfinite(part["value"])
+                        or part["source"] not in _SEC_FACT_SOURCES or tag not in (*_DEBT, *notes)
+                        or (tag in notes and part["source"] != "SEC inline XBRL")
+                        or part.get("dimensions") != (dict([dimension]) if dimension else None)
+                        or tag in indexed):
+                    raise ValueError("Invalid annual debt diagnostic provenance")
+                indexed[tag] = part
+            selected = _debt({(tag, None): part for tag, part in indexed.items()}, report)
+            reconciles = bool(selected and selected["sources"] == parts and selected["value"] == value)
+        elif name == "fcf":
+            cfo, capex = out.get("operating_cash_flow", {}), out.get("capex", {})
+            reconciles = bool(cfo and capex and parts == cfo["sources"] + capex["sources"]
+                              and value == cfo["value"] - capex["value"])
+        else:
+            reconciles = (len(parts) == 1 and parts[0]["value"] == value
+                          and (name != "capex" or value >= 0))
+        if not reconciles:
+            raise ValueError(f"Annual {name} fails reconciliation")
+        out[name] = {key: field[key] for key in ("value", "unit", "basis", "period_start", "period_end",
+                                               "published_at", "url", "accession", "sources")}
+    return out
+
+
+def collect(symbol, as_of, *, archive=None, user_agent=None, cik=None, period="quarterly"):
     """Read a dated filing snapshot. Explicit archive mode never uses HTTP."""
+    if period not in ("quarterly", "annual"):
+        raise ValueError("SEC period must be quarterly or annual")
     symbol = symbol.strip().upper()
     cutoff = _time(as_of)
     cik = str(cik or _CIK.get(symbol, "")).zfill(10)
@@ -429,15 +658,23 @@ def collect(symbol, as_of, *, archive=None, user_agent=None, cik=None):
     issues = []
     try:
         reader = _Reader(symbol, archive, user_agent)
-        result = _quarter(reader, cutoff, cik, issues)
+        submission = reader.read_json("submissions.json", f"https://data.sec.gov/submissions/CIK{cik}.json")
+        if not submission:
+            raise ValueError("Submissions unavailable, cannot verify accession acceptance times")
+        select = _annual if period == "annual" else _quarter
+        result = select(reader, cutoff, cik, issues, submission)
     except _Conflict as exc:
         result = dict(status="conflict", fields={})
         issues.append(str(exc))
+        if exc.debt is not None:
+            result["debt_diagnostics"] = dict(components=exc.debt)
     except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, OSError) as exc:
         result = dict(status="blocked", fields={})
         issues.append(str(exc))
     for key in (*_REQUIRED, "combined_capex", "issuer_fcf"):
         result["fields"].setdefault(key, dict(value=None, basis="unavailable", sources=[],
                                               unit="USD/shares" if key == "eps" else "USD"))
+    if period == "annual":
+        result["period"] = period
     return dict(symbol=symbol, cik=cik, as_of=cutoff.isoformat().replace("+00:00", "Z"),
                 issues=issues, inputs=reader.inputs if reader else [], **result)
