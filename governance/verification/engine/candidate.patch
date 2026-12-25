@@ -1,0 +1,43 @@
+--- a/cloud2432/lib/tauric32/audit.mjs
++++ b/cloud2432/lib/tauric32/audit.mjs
+@@ -133,11 +133,21 @@
+  if(report?.status!=='finished'||!counter(report.attempts)||report.attempts>bound||
+     !counter(start?.data)||!counter(start?.ai)||bound+3>ceiling)return {error:'missing_audit'}
+  if(typeof accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(accession))return {error:'invalid_accession'}
++ if(!Array.isArray(report.stages)||report.stages.length!==stages.length)return {error:'missing_audit'}
++ let floor=start.data
++ for(const stage of report.stages){
++   for(const point of [stage?.before,stage?.after]){
++     if(!counter(point?.data)||point.data<floor||point.ai!==start.ai||
++        point.data-start.data>=ceiling)return {error:'meter_conflict'}
++     floor=point.data
++   }
++ }
+  const cached=await store.get(prefix+'result')
+  if(cached){
+    // Older results lack the counters required to verify the cumulative cap.
+    const result=await cached.json()
+-   return checkedSupplement(result,accession,start)?{...result,cached:true}:
++   return checkedSupplement(result,accession,start)&&result.dataBefore>=floor&&
++     result.instrumentKey==='security:NVDA'?{...result,cached:true}:
+      {status:'stopped',error:'unverified_cache',cached:true}
+  }
+  if(!key)return {error:'missing_audit'}
+@@ -152,7 +162,7 @@
+  const out={http,facts:{}},meter='/account/usage?limit=1'
+  try{
+    const before=usage(await read(meter))
+-   if(!counter(before.data)||before.data<start.data||before.remaining<1||
++   if(!counter(before.data)||before.data<floor||before.remaining<1||
+       before.data-start.data>=ceiling||before.ai!==start.ai)throw Error('budget')
+    const result=await read(sec+'financials?concepts=us-gaap%3AAssets%2Cus-gaap%3ARevenues%2Cus-gaap%3ANetIncomeLoss&period_type=quarterly&limit=2')
+    const after=usage(await read(meter))
+@@ -161,6 +171,8 @@
+    Object.assign(out,{dataBefore:before.data,dataAfter:after.data,aiBefore:before.ai,aiAfter:after.ai,accession})
+    if(!counter(after.data)||after.remaining<0||out.aiDelta!==0||
+       !counter(out.dataDelta)||after.data-start.data>ceiling)throw Error('counter')
++   if(result?.instrument?.key!=='security:NVDA')throw Error('unverified instrument')
++   out.instrumentKey=result.instrument.key
+    for(const tag of secTags){
+     const matches=rows(result).filter(x=>x?.key==='us-gaap:'+tag)
+       .flatMap(x=>Array.isArray(x.values)?x.values:[])

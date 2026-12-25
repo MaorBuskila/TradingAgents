@@ -1,0 +1,175 @@
+{
+  "view": {
+    "evidence": 2,
+    "history": [
+      {
+        "answer": "[e1] returns_risk NVDA (as of Thursday 2026-12-24; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nNVDA: 2026-12-23 to 2026-12-24, 1 daily returns, last close 141.83\n- returns: whole series +0.72%\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): not computed\n- no drawdown: every close is at or above the ones before it\n- best day +0.72% on 2026-12-24; worst day none down\n- note: volatility, Sharpe and Sortino need at least 20 daily returns; there are 1\n- note: VaR and expected shortfall need at least 100 daily returns; there are 1",
+        "choice": {
+          "args": {
+            "series": [
+              {
+                "dates": [
+                  "2026-12-23",
+                  "2026-12-24"
+                ],
+                "label": "NVDA",
+                "values": [
+                  140.81,
+                  141.83
+                ]
+              }
+            ]
+          },
+          "name": "returns_risk"
+        },
+        "created": "2026-12-25T22:00:45.042Z"
+      },
+      {
+        "answer": "[e2] calc (b-a)/a*100 (reference its data as {\"ref\":\"e2\",\"path\":\"<field>\"})\nsource: computed\nexpression: (b-a)/a*100\nvalue: -15.1786194861318",
+        "choice": {
+          "args": {
+            "expression": "(b-a)/a*100",
+            "values": {
+              "a": 167.21020000000001,
+              "b": 141.83
+            }
+          },
+          "name": "calc"
+        },
+        "created": "2026-12-25T22:01:07.231Z"
+      },
+      {
+        "answer": "Wait. In the supplied NVDA snapshot the Dec 24 close rose 0.72% over Dec 23 [e1] and remained 15.18% below the supplied 50-session average [e2]. Two unadjusted bars cannot establish sustained recovery. The average, corporate actions and bar finality were not independently verified. Historical lab observation only.",
+        "choice": {
+          "text": "Wait. In the supplied NVDA snapshot the Dec 24 close rose 0.72% over Dec 23 [e1] and remained 15.18% below the supplied 50-session average [e2]. Two unadjusted bars cannot establish sustained recovery. The average, corporate actions and bar finality were not independently verified. Historical lab observation only."
+        },
+        "created": "2026-12-25T22:01:22.148Z"
+      }
+    ],
+    "input": {
+      "bars": [
+        {
+          "close": 140.81,
+          "day": "2026-12-23",
+          "high": 141.33,
+          "low": 133.6065,
+          "open": 133.905,
+          "symbol": "NVDA",
+          "volume": 199228224
+        },
+        {
+          "close": 141.83,
+          "day": "2026-12-24",
+          "high": 143.5684,
+          "low": 139.88,
+          "open": 140.02,
+          "symbol": "NVDA",
+          "volume": 115098029
+        }
+      ],
+      "basis": "raw",
+      "currency": "USD",
+      "gate": "Wait",
+      "indicatorHistoryCount": 500,
+      "indicators": {
+        "atr": 8.594391696600873,
+        "close_100_sma": 195.2118999999999,
+        "close_200_sma": 198.06855,
+        "close_20_sma": 137.57899999999998,
+        "close_50_sma": 167.21020000000001,
+        "macd": -7.652280765451081,
+        "macdh": 3.4834661194449286,
+        "macds": -11.13574688489601,
+        "rsi_14": 47.390529675816985
+      },
+      "limitations": [
+        "Two available bars only: get_dev_alpaca_panel and get_v2312_agent_inputs. Indicators and priceId from the latter refer to 500 stored bars, not the two-row extract.",
+        "No independent confirmation or corporate action adjustment."
+      ],
+      "priceId": "4de101fcae09d9a883d64585dc27e6100400bc41e235311ea0936f4193157f14",
+      "quality": {
+        "independentConfirmation": false,
+        "issues": [],
+        "status": "ok",
+        "warnings": []
+      },
+      "source": "Alpaca SIP",
+      "symbol": "NVDA",
+      "timeframe": "1Day",
+      "waitReasons": [
+        "raw_corporate_actions_unverified",
+        "retrospective_only",
+        "social_evidence_unavailable",
+        "news_evidence_unavailable",
+        "issuer_evidence_unavailable"
+      ]
+    },
+    "objective": "Assess NVDA recovery and strength of confirmation from the supplied snapshot. Cite evidence, limitations and keep Wait. No orders.",
+    "options": {
+      "calc": "{expression:\"(b-a)/a*100\",values:{a:number,b:number}} or calculate other expressions. Reference previous evidence via {ref:\"e1\",path:\"value\"} instead of a number.",
+      "returns_risk": "{series:[{label:\"NVDA\",dates:[ISO days],values:[closes]}]}. Total return and drawdown available. Insufficient data for volatility or Sharpe."
+    },
+    "revision": 3,
+    "run": "gov34eb3a",
+    "status": "completed",
+    "turns": 3
+  },
+  "observed_at": "2026-12-25T22:01:26.821404Z",
+  "usage": {
+    "requests": 7,
+    "data_credits": 0,
+    "ai_credits": 0,
+    "elapsed_ms": 48057
+  },
+  "trace": [
+    {
+      "key": "initial",
+      "revision": 0,
+      "rejected": false,
+      "elapsed_ms": 10208,
+      "observed_at": "2026-12-25T22:00:28.922382Z"
+    },
+    {
+      "key": "risk",
+      "revision": 1,
+      "rejected": false,
+      "elapsed_ms": 11174,
+      "observed_at": "2026-12-25T22:00:46.824055Z"
+    },
+    {
+      "key": "stale",
+      "revision": 1,
+      "rejected": true,
+      "elapsed_ms": 6090,
+      "observed_at": "2026-12-25T22:00:55.405095Z"
+    },
+    {
+      "key": "restore",
+      "revision": 1,
+      "rejected": false,
+      "elapsed_ms": 3478,
+      "observed_at": "2026-12-25T22:01:02.636726Z"
+    },
+    {
+      "key": "calc",
+      "revision": 2,
+      "rejected": false,
+      "elapsed_ms": 5379,
+      "observed_at": "2026-12-25T22:01:08.279720Z"
+    },
+    {
+      "key": "finish",
+      "revision": 3,
+      "rejected": false,
+      "elapsed_ms": 8602,
+      "observed_at": "2026-12-25T22:01:23.330090Z"
+    },
+    {
+      "key": "readback",
+      "revision": 3,
+      "rejected": false,
+      "elapsed_ms": 3126,
+      "observed_at": "2026-12-25T22:01:26.821404Z"
+    }
+  ]
+}
