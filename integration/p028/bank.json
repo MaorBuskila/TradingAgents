@@ -1,0 +1,50 @@
+{
+  "symbol": "SOFI",
+  "issuer": "SoFi Technologies, Inc. (consolidated)",
+  "as_of": "2026-12-25",
+  "filing": {
+    "cik": "1818874",
+    "form": "10-K",
+    "accession": "0001818874-26-000013",
+    "accepted_at": "2026-02-17T21:06:47Z",
+    "index": "https://www.sec.gov/Archives/edgar/data/1818874/000181887426000013/0001818874-26-000013-index.htm",
+    "operations": "https://www.sec.gov/Archives/edgar/data/1818874/000181887426000013/R5.htm",
+    "contract_note": "https://www.sec.gov/Archives/edgar/data/1818874/000181887426000013/R35.htm",
+    "reported_scale_usd": 1000,
+    "total_concept": "us-gaap:RevenuesNetOfInterestExpense",
+    "unit": "USD",
+    "periods": [
+      {
+        "start": "2025-01-01", "end": "2025-12-31",
+        "net_interest": 2218956000, "noninterest": 1394398000,
+        "contracts": 619353000, "other_noninterest": 775045000,
+        "total_net_revenue": 3613354000, "credit_loss_provision": 30319000
+      },
+      {
+        "start": "2024-01-01", "end": "2024-12-31",
+        "net_interest": 1716481000, "noninterest": 958378000,
+        "contracts": 503123000, "other_noninterest": 455255000,
+        "total_net_revenue": 2674859000, "credit_loss_provision": 31712000
+      },
+      {
+        "start": "2023-01-01", "end": "2023-12-31",
+        "net_interest": 1261740000, "noninterest": 861049000,
+        "contracts": 421454000, "other_noninterest": 439595000,
+        "total_net_revenue": 2122789000, "credit_loss_provision": 54945000
+      }
+    ]
+  },
+  "public_comparison": {
+    "source": "Stock Analysis, S&P Global Market Intelligence financials",
+    "url": "https://stockanalysis.com/stocks/sofi/financials/",
+    "line": "Revenue",
+    "scale_usd": 1000000,
+    "annual": {"2025-12-31": 3583, "2024-12-31": 2643, "2023-12-31": 2068},
+    "accession": null,
+    "limitation": "Same periods only. Displayed numbers agree with subtracting the provision at million-dollar precision. The page does not establish the source accession or calculation."
+  },
+  "tauric": {
+    "status": "unverified",
+    "reason": "No authenticated statement captured. The comparison provider cannot certify Tauric. FY2023 and FY2024 are comparatives in the FY2025 filing."
+  }
+}
