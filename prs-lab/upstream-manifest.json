@@ -1,0 +1,1081 @@
+{
+  "repository": "TauricResearch/TradingAgents",
+  "commit": "d25ed9596a620534371509bad36966af32d732e0",
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha": "8c0eb5ebc9e34b9f4c4446fd88783f4e0d8dc660",
+      "mode": "100644"
+    },
+    {
+      "path": "LICENSE",
+      "sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "sha": "5c70ad906d45f7ce5bbe8a2a36a5a5c2fcbc3d94",
+      "mode": "100644"
+    },
+    {
+      "path": "biome.json",
+      "sha": "cb8df4878a5cf8d7c5eaf2a16bc049565b87161c",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/configuration.md",
+      "sha": "7da16d6618336499517f06cd13f200bbc4b99fad",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/usage.md",
+      "sha": "4f5ec408483451d324f89d6d985cc33c028cd733",
+      "mode": "100644"
+    },
+    {
+      "path": "package-lock.json",
+      "sha": "5141bffdec9411ef07d3b031669631fd844aaf4e",
+      "mode": "100644"
+    },
+    {
+      "path": "package.json",
+      "sha": "0beb083202432d81f30b58e87239752f94fe39a8",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/changelog-source.ts",
+      "sha": "61f31f58b50a7d650440f0d24ab8ba2f2aa1f8ec",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/compile.ts",
+      "sha": "028c93549f5c846929d8a1b62a2b354d9ed71773",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/install.sh",
+      "sha": "bb94095e732a071f017ea70a72e7b7cdc5fad163",
+      "mode": "100755"
+    },
+    {
+      "path": "scripts/npm-packages.ts",
+      "sha": "f001cb85fb204757d6cdaf50aa8312c919d4b360",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/npm/launcher.js",
+      "sha": "861f008aac42d128d98324132408c9e51518d113",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/release-notes.ts",
+      "sha": "23147227c09d65699403dc71fafc1a5172330c0d",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/runtime.ts",
+      "sha": "51b2e1370e44952f3681dacedc933398e2cfdbe1",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/smoke.sh",
+      "sha": "fedcfc6abd9990126b20ccbabee84409b4d632aa",
+      "mode": "100755"
+    },
+    {
+      "path": "scripts/tsconfig.json",
+      "sha": "71dedfd0d20893d49cda41e4493e441b086163e3",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/agents/equity.md",
+      "sha": "fb81667abf514635902fc532e892ebecc8133680",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/agents/macro.md",
+      "sha": "90a03ecaad05d61adefc5ef4c3c2aa0068ca0137",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/agents/quant.md",
+      "sha": "c6a8c6ec906cb94a5c685cc2f7f00fe38217fe1c",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/agents/risk.md",
+      "sha": "cad5521c0be45b49f6cc41d850867d17c9a3fe76",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/company-snapshot/SKILL.md",
+      "sha": "9117583b920e12b0fc0bf0d2487b24fba2a7bbaa",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/dcf-valuation/SKILL.md",
+      "sha": "b76b17d8efe574f4d90d7479510da5e2e825d33d",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/earnings-preview/SKILL.md",
+      "sha": "f10f1b32cca070007bb28034b88d043dd77b0d13",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/earnings-review/SKILL.md",
+      "sha": "eb9454339c3fb7258f1ec6c656f12a707c060bfc",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/filing-review/SKILL.md",
+      "sha": "bef3f9cf3b58962b4da03e043940708783afe632",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/full-analysis/SKILL.md",
+      "sha": "4ab9e3c5c339acd6bb34af53225763fddf02cc3a",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/macro-outlook/SKILL.md",
+      "sha": "1f46480023e50b8a78a977a365b41b5817dc83ba",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/market-brief/SKILL.md",
+      "sha": "4ac77b16b9c6bef6b743ba59f042893116eecc46",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/performance-comparison/SKILL.md",
+      "sha": "1a45ea2c9640bb5cf59e981501897d879e01a9c1",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/portfolio-review/SKILL.md",
+      "sha": "ead04b2f68d3c6b5727ee82f043bf6d1d8dca799",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/relative-valuation/SKILL.md",
+      "sha": "33618d87bae717ec68ad58756b6681e57582c805",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/risk-assessment/SKILL.md",
+      "sha": "69fae3319352ce017fe072e3162efd316bd80238",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/scenario-analysis/SKILL.md",
+      "sha": "c442e379352cc62ee4783b7cc82fe375469438a5",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/sector-review/SKILL.md",
+      "sha": "7f97f783317e4fb2f6fcaeecf6595e73dfa17e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/technical-analysis/SKILL.md",
+      "sha": "592df4581340b814df59e09c1dbdc44579768cfe",
+      "mode": "100644"
+    },
+    {
+      "path": "specs/skills/thesis-review/SKILL.md",
+      "sha": "5e5167369c791edf2e6275ca4f5a5e5d42bf1443",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/agent-file.ts",
+      "sha": "f0b055e61c55ffd59f32656721fb060a87bf2fae",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/budget.ts",
+      "sha": "5e9c4619b2f47316b8b92c37c028448d3eb4c711",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/builtin.generated.ts",
+      "sha": "7a8448309d6f78bb7739ec98b23c6bda1481ccf2",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/catalog.ts",
+      "sha": "75f39f9486af484f9a6f4023c69be0d2356816b7",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/index.ts",
+      "sha": "f695f244b21446154cced874b169c501420edb98",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/loop.ts",
+      "sha": "d07ff4aecd8c28c08083641ae796a32f70ac2c80",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/prompts.ts",
+      "sha": "05f6f6d79b876f732e14a5532e257c6a83559d10",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/recovery.ts",
+      "sha": "22b0d84f1a8b438e7e2f847d9224f3c72b593387",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/skill-dir.ts",
+      "sha": "2d96ad58fce0adc44478182a3b1cefed04bf05f9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/agents/skill-file.ts",
+      "sha": "266a64a9c49480e0dece3226a6f1edf17092af39",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/ChatApp.tsx",
+      "sha": "24f259e545411fe111a31e42ec4d1a20f0e985a1",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/ChoiceList.tsx",
+      "sha": "0f604a280d07a1f078e5a45dcd864cafc11c5083",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/CommandMenu.tsx",
+      "sha": "15addb25caa7b7d2b7d454c579171ed4d77f4334",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/Composer.tsx",
+      "sha": "a06a5fe58c4d736e74b040cf192a377fbb0883ee",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/Footer.tsx",
+      "sha": "28b0eefc838313e315688fe7f0d3d041b1d601f5",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/Status.tsx",
+      "sha": "4c348d14d38ee90532dbef43be8fe913601c1c7b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/Transcript.tsx",
+      "sha": "082b76ff6ad917377f6d4087250e89bb5c49e2e8",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/Welcome.tsx",
+      "sha": "44d3b41c5940147f3e6a5249ce4bb071ee7205ef",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/args.ts",
+      "sha": "eee822f08aa3c60e0b149603af04e2bf4aac97e9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/changelog.generated.ts",
+      "sha": "9ef00f176bf4f4270639f6234fd9c27b03ebc72c",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/clipboard.ts",
+      "sha": "f345473e23aaf9819983cd1aac86fe2b43f2a022",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/commands.ts",
+      "sha": "73e3ca22da14dd86c56eb20f38170f75845e5671",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/entities.ts",
+      "sha": "e4c7d4464c065e018672d4116048a83ce1ed55a9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/Form.tsx",
+      "sha": "51dfcb39023a23c9c19b2d6ae23abc0fafc95d2a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/field-state.ts",
+      "sha": "012104e91b214085054655d157b61cede1b6b684",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/form-step.ts",
+      "sha": "37d5bc5b13d42d7936f1ce3d3727058295dd066e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/form-ui.ts",
+      "sha": "38d4e3c9786a2d0f921092dc93ba3dc8643b60ab",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/picker-state.ts",
+      "sha": "f21bc1cfc23e03e1fbbc3ce4b4342b9f39ee3281",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/form/question-state.ts",
+      "sha": "52f3c03a4afd782a029fd2fad3b63070a155b4ac",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/frame.ts",
+      "sha": "6514b1ecdc5390901a0b074d52125800b84d0e55",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/interactive.tsx",
+      "sha": "b1aa86976a447eef5cf40401eb6c1abcf9fdc984",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/lex.ts",
+      "sha": "c4cb7f2a8551b1aee7918d04b796518fd4ad5192",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/line-editor.ts",
+      "sha": "49f6b4032bb934cf94698dd13c1c3f603d40691a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/links.ts",
+      "sha": "e7605fb6017422e8599a08d1faa3972e37da5adb",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/list.ts",
+      "sha": "fe2b3b38b583f91bc5d81504f175ba74aa3ad3f3",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/main.tsx",
+      "sha": "f8c6b80aa78ac4caf5b69ff73befc2172b9edca6",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/markdown.ts",
+      "sha": "ff8b31c86483c980805152fbb39fc32565833f90",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/match.ts",
+      "sha": "1be26b9ef949ff449e038236a7ca13e40ca4e152",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/output.ts",
+      "sha": "815a7a47000b5960b21a3ec0621b264b6451ca11",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/preview-rows.ts",
+      "sha": "363727babdd69678b0842183046a5a5be8a5d159",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/questions.ts",
+      "sha": "4298daed2a79a0993fd4f6f95dee7736b158ff8a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/report/fonts.generated.json",
+      "sha": "3ef520e9b02f54b1d3adde2406405cc13682daf2",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/report/layout.ts",
+      "sha": "7741008cd22dbfda6cd81df9a981f3651f5aa2bc",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/report/pdf.ts",
+      "sha": "bbbe40705281626fad3619d86dda9835ddb1e9fb",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/report/report.ts",
+      "sha": "5fffc1f30a4a6ae47484617675924a91f3fae8f7",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/rows.ts",
+      "sha": "0ec50377295de90f8c109232eea875bf813a7ae1",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/secret.ts",
+      "sha": "78950afeaebe75723015b624149182ee2fca9cba",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/self-update.ts",
+      "sha": "cf72f2754c4cfdd5a7521d966b3bcf629f4f9285",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/session-host.ts",
+      "sha": "a61fead2bbb5c1ee341a2e8a9903b35ff79b39b7",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/setup/SetupSteps.tsx",
+      "sha": "5cc48e93750d01e163691015862d08a9b88bc5e0",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/setup/setup-actions.ts",
+      "sha": "2d92293577f18011044a964e936b473d88bf6d75",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/setup/setup-flows.ts",
+      "sha": "eb61cb6a30041c032cf5b47fa95349af9009d77c",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/setup/switching.ts",
+      "sha": "f01f75a3e6a3ed88712293d0d567988a219d7a7f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/setup/sync-question.ts",
+      "sha": "3b4795ebb09db82bbe6a5992de305155552515da",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/startup.ts",
+      "sha": "56da656876679ec35545845e6d39aaacd02a2377",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/stream-split.ts",
+      "sha": "af7dff4a53c790921752a3cae781ab82e5c24f74",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/subcommands.ts",
+      "sha": "0476e2793105e515efd0c40595b039b9502cd556",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/theme-context.ts",
+      "sha": "9374d890bd7356ff4d0192ff3b7afab33e372742",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/theme.ts",
+      "sha": "2c759f1e94e8dd53f2c8b98b1a6579689efb2dd3",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/transcript-export.ts",
+      "sha": "e9eb715c1374965b5bcef0ca823c7e4455a6d91b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/transcript-state.ts",
+      "sha": "92fe565d6b15456e03826d1701fdc040ffd7043e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/update-prompt.ts",
+      "sha": "6714d71e3d9f70fa43c181c91130aa87e59ce850",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/updates.ts",
+      "sha": "d4876b995a9ea4a7ec02fa4043743ae8fdcf9f92",
+      "mode": "100644"
+    },
+    {
+      "path": "src/cli/whats-new.ts",
+      "sha": "58f5e21b8d6cdf05a94ee2cc525edc17c676627d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/correlation.ts",
+      "sha": "02fa755ce5d648547880e967338963bdce5aea3b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/expression.ts",
+      "sha": "5c60fc08e4da8c815de3ed2cb489ed9d8ed2b608",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/indicators.ts",
+      "sha": "c957c9f7a7b1260d7907f93c2e37bb6b51d9065e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/optimize.ts",
+      "sha": "8ef40e285c68cd895e8a4df47a98d2d0c7fdc3e1",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/portfolio.ts",
+      "sha": "019424683ad7f52e60815479de7989a91b19ce83",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/risk.ts",
+      "sha": "0dbe532bd8c6d39fcace87ea16abebcfa72b92a9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/screen.ts",
+      "sha": "b3d68cdb773e4a54779c4ab25ae1fc9b14b9a6a3",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/series.ts",
+      "sha": "e3ac48b2d3d9b64cb752e4c8323fb9d8806d4037",
+      "mode": "100644"
+    },
+    {
+      "path": "src/compute/valuation.ts",
+      "sha": "6a7311751127664c22ffb448d516de76017807a8",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/credentials.ts",
+      "sha": "3feb9ad6fac679a47f9927f9112833465b493416",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/env.ts",
+      "sha": "fb06756b100183a6f618b3326449267155c081f5",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/history.ts",
+      "sha": "f02648e752bab8af163fb53f26f926ceef657837",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/index.ts",
+      "sha": "39bb4e26363793a464fd3cfca74717b73f8e2159",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/json.ts",
+      "sha": "f6fc5cff7dab58fcdeb9417bd33993b65cb4ebed",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/limits.ts",
+      "sha": "6dcbd7263d9c5860feb8cac4023d56964d64936b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/paths.ts",
+      "sha": "e9ab4704711d818b340884e01a1cdd1ee63600f8",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/release.ts",
+      "sha": "6e12fd80b7531136864d3376c224811101d7cc4d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/config/settings.ts",
+      "sha": "c533062ec08e9d594ccd6ac3411e3358b7d46588",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/agent-hues.ts",
+      "sha": "8e251df4f53e6311e5410b6e5610a45f596f62e9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/citations.ts",
+      "sha": "c3b93b3bb7299798d6fc888107aa54657149878f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/dates.ts",
+      "sha": "e17bbd96f98877ec1d642d5055f0723cffe6b373",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/errors.ts",
+      "sha": "7ccc5a4e96b5dadd1a003325639f81ddc59a63b2",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/events.ts",
+      "sha": "0938e24804893cbf166f3118d3157a5b0b9df6d7",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/index.ts",
+      "sha": "7775153b6863fff709adcb1ad229273112515502",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/limits.ts",
+      "sha": "823f301f1703dd1a256e85fa445e3876b346d574",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/messages.ts",
+      "sha": "a5ed4af17dd90424371121cdb7afa7ca209e51af",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/model.ts",
+      "sha": "ac7164d61c2214bb892a868ef154854cce6ce97e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/printable.ts",
+      "sha": "095d81b27ad7f93fa7870d1b2bc70e120ca8834b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/contracts/product.ts",
+      "sha": "d14200ee240d219e28778669c9a57745159ba682",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/bounded.ts",
+      "sha": "d18d5dc8bd482e7f24912d95166742067346c584",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/capabilities.ts",
+      "sha": "fd6f52041843d3ead3dcb1450a49355e31153fab",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/errors.ts",
+      "sha": "9be289e019c8f77abf1358945a684e45fa739971",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/instrument-key.ts",
+      "sha": "387c09c2054950509969a20036ed55e552d5e555",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/polymarket/client.ts",
+      "sha": "7c38103de37dd680afa5244e30af6aff358045d3",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/polymarket/provider.ts",
+      "sha": "d0620af4867ba5d4df46981f95e1309defe0f426",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/request-scope.ts",
+      "sha": "2f4dc9d52f9f366b0d0816b14dfccfcfdf528011",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/router.ts",
+      "sha": "9677586ce2f13f376ad672327d5377f4d3a42288",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/routes.ts",
+      "sha": "14151862f98540d1077aca84f8eae6461737a117",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/applications.openapi.json",
+      "sha": "89fb6bb18ad3d0ae36ae0c74f2e05a3e7510315b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/applications.schema.generated.ts",
+      "sha": "9c6a007f05a7b9a04d8a419d1652e8c345b7dbd3",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/applications.ts",
+      "sha": "36f8de87d73e361839fa90c70268f46682717618",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/client.ts",
+      "sha": "fcbb74f571e8a27d3efac88a31054140cda4bdd7",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/compact.ts",
+      "sha": "7b389f9b50400b27b1af5c665f7e674021822a6f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/markets.ts",
+      "sha": "71b6b37c72c99fe3cd472dcd2b4f565a98ac0fe4",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/open-enums.ts",
+      "sha": "7903c00192f7845af1e54d8692e83e48609c664d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/openapi.json",
+      "sha": "bf187cb69976f3ae5688ed4204592a41add5a127",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/provider.ts",
+      "sha": "e02d34c95d16c44fa1fa8cf8f3d4c23f4e313a3d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/schema.generated.ts",
+      "sha": "11eef5712ec7fa2124d9760183322998f8bc2afc",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/transport.ts",
+      "sha": "11127e3a7f5ff2d837604fb7772cdea4224f98a9",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/tauric/v2.ts",
+      "sha": "a0d674e415ebbbd52db45d62e039a9fb003f486e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/data/yahoo/provider.ts",
+      "sha": "ccfaaa6e9462a1bfa686284d982027fd105ec3d1",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/calendar.ts",
+      "sha": "76d6df0ec0834c89077b3c7999ceefd254cc37bc",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/compaction.ts",
+      "sha": "ca98421ecba4cb3d875c59916bd2a6aae692c567",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/delegation.ts",
+      "sha": "a2fd59e042182964ac5fad3595dbfd52d890fb0e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/engine.ts",
+      "sha": "9c13bc772867220c55e3543d11fdb48c9e1d906a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/factory.ts",
+      "sha": "3734b68abe5124d0600c25d32116d93216fb631f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/index.ts",
+      "sha": "0925b915283ce12cc5a68a264ed6ec968c12fb28",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/memory.ts",
+      "sha": "cdd6bb83171899f16adc7d22126bb15f2a546b98",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/restore.ts",
+      "sha": "3648b5aedb8f4c78c64a4831faef058e485253f2",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/session.ts",
+      "sha": "891f1b3262843229a9b0d8dac5f34ef7ace5dde0",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/settlement.ts",
+      "sha": "c79cd5802120ac88612640d9ce40f9230e23a282",
+      "mode": "100644"
+    },
+    {
+      "path": "src/engine/sync.ts",
+      "sha": "8c37625ad5be6a4b08f5b6624d33e355f5a10f2f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/headless/run.ts",
+      "sha": "b559c206d41875f8f49f47366524309a1532e411",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/ai-sdk.ts",
+      "sha": "41e17398588a0f2755a67e1f3f311a3c9e4d91ac",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/catalog.generated.json",
+      "sha": "27014eb96c37a28eb9bc8e2d4ec6f29994c6f265",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/catalog.ts",
+      "sha": "454a3d467c89113d9d51f229348d67ffe6b8b005",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/chatgpt-auth.ts",
+      "sha": "f47ab473f9f3888d57a564c565f72a7704dc0203",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/chatgpt.ts",
+      "sha": "f6f2ab1826b809b565cd43016986836397766336",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/hosted.ts",
+      "sha": "e83bdaa8960ebc0adb50a917c43d22d76dc5f506",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/model-default.ts",
+      "sha": "c8d84dd4f1817903fa5079582514ca942e72cf2e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/openai-compatible.ts",
+      "sha": "034208de774c368461668ed8da5155b1cc78d56c",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/provider-facts.json",
+      "sha": "713e0986942019797fc6c903b3ea7bf81a6df7ca",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/providers.ts",
+      "sha": "34913cb91f963978de00643c6407b8a7fbb10a4e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/models/scrub.ts",
+      "sha": "acbf507ea60a2adf220d34e496096f048cec2ecd",
+      "mode": "100644"
+    },
+    {
+      "path": "src/store/index.ts",
+      "sha": "12abbc3f0357522c574bb69476ea0138d1595448",
+      "mode": "100644"
+    },
+    {
+      "path": "src/store/lock.ts",
+      "sha": "f6ccdadeb69ba2e82a83468788a4be8ac0fb615f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/store/log.ts",
+      "sha": "7eae255092bc38132de8fd5dbe58ad6d78a4b034",
+      "mode": "100644"
+    },
+    {
+      "path": "src/store/private-file.ts",
+      "sha": "7ceec47aae7128b0d455499e98b6cde2cbc2dc1f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/calc.ts",
+      "sha": "2143e74f71a36f49d936294c14cf47d3e55b271b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/catalog.ts",
+      "sha": "94e2e1f7e6706e2d816e3d5190101015aa79a8a4",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/company.ts",
+      "sha": "5da4a62af803a4cc19495bf0616a6e3201e567f6",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/corporate-actions.ts",
+      "sha": "d64392386254ca97ad7daf8033b80685aa994f03",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/correlation.ts",
+      "sha": "5ba75d5a151bca3a4f7d49b3c7a2e07af24e8ddb",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/evidence-store.ts",
+      "sha": "74f2b91dabe3aaef245f543ccf706c87eca4a9d4",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/evidence.ts",
+      "sha": "e2b50771d6a47593f68a59e8c9fa7ebcf4021ab5",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/filings.ts",
+      "sha": "e62ec485a91c843702c6fc7a0cf45f54a668c2d8",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/fiscal.ts",
+      "sha": "4ac47db5bb45b42c127f638ee9245abe7d4f7f2b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/index.ts",
+      "sha": "e4f743f6adf0d4f2de68c694ac16f15050b4ea22",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/indicators.ts",
+      "sha": "cf6ec63a5121efcc6b21ad68a449ced09656b862",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/instruments.ts",
+      "sha": "d0475a3367860b0df8557b61af6f6f1d6199fa4e",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/macro.ts",
+      "sha": "240c97d1b1559a3767e5fe8d4400df75cc24f96f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/markets.ts",
+      "sha": "581077f0ef0fc0aaced0daf6a62453e81d9b296a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/news.ts",
+      "sha": "a6503e07a9bd0846a4ce124b1e127563c0bf9310",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/optimize.ts",
+      "sha": "cb4b041177d577a877f872cd669b02a44fd02020",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/portfolio.ts",
+      "sha": "f4926d066f4e00a2172df8490cfc92f69d321b8b",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/prediction-markets.ts",
+      "sha": "a765a9a6ac103cc4a75f34abd5a061a5434d6f06",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/preview.ts",
+      "sha": "1441e4f3c2b387058ba169fb8bd732db43910f95",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/price-history.ts",
+      "sha": "5ef916e3892b5bc8f521d267941e8feca93c5f58",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/quote.ts",
+      "sha": "d812c923dcb472e92c121f9650af2d8bace7f822",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/references.ts",
+      "sha": "52c62320114e2848997770ed8a2e60290e066b1a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/registry.ts",
+      "sha": "7b5abe22df5db9cffa1409891658ccba1b53841d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/render.ts",
+      "sha": "1af2fff96cf2d39e77666122d3c11428c2046a3c",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/report.ts",
+      "sha": "28edbb49eddadb0f0e5898801eaffc7569b3e203",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/risk.ts",
+      "sha": "b7e289157d62b89b209c738f8c1c60535d854536",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/screen.ts",
+      "sha": "0b05d27eb93a613fae4cf646822d274d5b7e4f6f",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/series.ts",
+      "sha": "8d7b7f98e78c73aeaf602d716ffc47309dff6051",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/statements.ts",
+      "sha": "001b448436c9c81b295c5571211030488f2ad022",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/tauric-view.ts",
+      "sha": "e8e88c3515b3d240ff775e727503d9f22efad626",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/technicals.ts",
+      "sha": "dc00660771e7f58d4bb10ef72ed23e1357b5944a",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/tool-text.ts",
+      "sha": "263788876d0cf2303a5f623d316bd7f3bd78f0c0",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/tool.ts",
+      "sha": "e16189e5523be4943bfe828c441517658ff4612d",
+      "mode": "100644"
+    },
+    {
+      "path": "src/tools/valuation.ts",
+      "sha": "cfbc6e70f8a7811e6653a8389ba75c3bd62bd514",
+      "mode": "100644"
+    },
+    {
+      "path": "tsconfig.build.json",
+      "sha": "3adca83554b8e428e2ab0797ba5aee5b47d10dfb",
+      "mode": "100644"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha": "1e55268eba829ce7e133e5fcbd0a6b7345a7bb3a",
+      "mode": "100644"
+    }
+  ]
+}

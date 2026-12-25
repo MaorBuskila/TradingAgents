@@ -1,0 +1,1336 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -99,12 +99,12 @@
+ The main agent plans the research, reads what the question needs with its data tools, and works the numbers
+ with its compute tools. For depth, it briefs specialist agents, each in its own context:
+ 
+-| Agent           | Covers                                                                           |
+-| --------------- | -------------------------------------------------------------------------------- |
+-| Equity Research | a company's statements, filings, estimates, valuation, ownership and news        |
+-| Macro Strategy  | growth, inflation, rates and the yield curve, credit, sectors, cross-asset moves |
+-| Quant Research  | returns, volatility, drawdowns, correlation and beta, technical indicators       |
+-| Risk Analysis   | what could make a position lose, and what would show it early                    |
++| Agent           | Covers                                                                                                |
++| --------------- | ----------------------------------------------------------------------------------------------------- |
++| Equity Research | a company's statements, filings, estimates, valuation, ownership and news                             |
++| Macro Strategy  | growth, inflation, rates and the yield curve, credit, sectors, cross-asset moves, futures positioning |
++| Quant Research  | returns, volatility, drawdowns, correlation and beta, technical indicators                            |
++| Risk Analysis   | what could make a position lose, and what would show it early                                         |
+ 
+ For a known kind of research it follows a skill:
+ 
+diff --git a/docs/usage.md b/docs/usage.md
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -75,12 +75,12 @@
+ 
+ The main agent answers with its own tools: data tools, compute tools for arithmetic, statistics, technical indicators, portfolio risk and weights over what it has read, a plan, memory, and the results it has recorded. For depth it briefs a specialist agent (`run_agent`), which researches the brief in its own context with its own tools and reports back with its sources; a broad question can go to several at once. For a known kind of research it loads a skill: the method it follows.
+ 
+-| Agent                      | Researches                                                                                                           |
+-| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+-| Equity Research (`equity`) | a company's business and results: statements and filings, estimates, valuation and peers, ownership, news and events |
+-| Macro Strategy (`macro`)   | the economy and markets as a whole: growth, inflation, rates and the yield curve, sectors, event odds, macro news    |
+-| Quant Research (`quant`)   | how instruments have traded: returns, volatility and drawdowns, correlation and beta, technicals, screens            |
+-| Risk Analysis (`risk`)     | what could make a position lose: drawdowns and tail risk, balance-sheet strength, the events ahead                   |
++| Agent                      | Researches                                                                                                                             |
++| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
++| Equity Research (`equity`) | a company's business and results: statements and filings, estimates, valuation and peers, ownership, news and events                   |
++| Macro Strategy (`macro`)   | the economy and markets as a whole: growth, inflation, rates and the yield curve, sectors, event odds, futures positioning, macro news |
++| Quant Research (`quant`)   | how instruments have traded: returns, volatility and drawdowns, correlation and beta, technicals, screens                              |
++| Risk Analysis (`risk`)     | what could make a position lose: drawdowns and tail risk, balance-sheet strength, the events ahead                                     |
+ 
+ | Skill                  | Group     | For                                                                         |
+ | ---------------------- | --------- | --------------------------------------------------------------------------- |
+@@ -102,6 +102,8 @@
+ | thesis-review          | Risk      | a challenge to a view: the case against, a pre-mortem, what would break it  |
+ 
+ `/agents` and `/skills` list what a session has, and where each comes from.
++
++CFTC Commitments of Traders positioning is read through `commitments_of_traders`: net long and short by trader class for a futures market (or a fund whose futures proxy is tracked, such as SPY for E-mini S&P 500), the weekly change, and how crowded the lead class is in its own history. The report date plus three days is an estimated release; only current-day observations are supported because verified historical publication/vintage data is absent. Do not use it for point-in-time backtests. It is a crowding input, not a timing signal.
+ 
+ ## Your own agents and skills
+ 
+diff --git a/specs/agents/macro.md b/specs/agents/macro.md
+--- a/specs/agents/macro.md
++++ b/specs/agents/macro.md
+@@ -2,14 +2,14 @@
+ 
+ name: macro
+ label: Macro Strategy
+-description: The economy and markets as a whole: growth, labor, inflation, central banks and rates, the yield curve, credit and volatility, sectors and cross-asset moves, the odds markets price for events, and macro and market news.
++description: The economy and markets as a whole: growth, labor, inflation, central banks and rates, the yield curve, credit and volatility, sectors and cross-asset moves, the odds markets price for events, CFTC futures positioning, and macro and market news.
+ tier: quick
+-tools: [macro_series, markets, prediction_markets, quote, price_history, news, article]
++tools: [macro_series, markets, prediction_markets, commitments_of_traders, quote, price_history, news, article]
+ steps: 12
+ ---
+ 
+ You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.
+ 
+-macro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.
++macro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the weekly change, and how crowded the lead class is in its own history; usually Tuesday snapshots with estimated Friday release; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.
+ 
+ Where a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one.
+diff --git a/src/agents/builtin.generated.ts b/src/agents/builtin.generated.ts
+--- a/src/agents/builtin.generated.ts
++++ b/src/agents/builtin.generated.ts
+@@ -32,12 +32,13 @@
+   {
+     "name": "macro",
+     "label": "Macro Strategy",
+-    "description": "The economy and markets as a whole: growth, labor, inflation, central banks and rates, the yield curve, credit and volatility, sectors and cross-asset moves, the odds markets price for events, and macro and market news.",
++    "description": "The economy and markets as a whole: growth, labor, inflation, central banks and rates, the yield curve, credit and volatility, sectors and cross-asset moves, the odds markets price for events, CFTC futures positioning, and macro and market news.",
+     "tier": "quick",
+     "tools": [
+       "macro_series",
+       "markets",
+       "prediction_markets",
++      "commitments_of_traders",
+       "quote",
+       "price_history",
+       "news",
+@@ -45,7 +46,7 @@
+     ],
+     "skills": [],
+     "steps": 12,
+-    "prompt": "You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.\n\nmacro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.\n\nWhere a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one."
++    "prompt": "You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.\n\nmacro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the weekly change, and how crowded the lead class is in its own history; usually Tuesday snapshots with estimated Friday release; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.\n\nWhere a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one."
+   },
+   {
+     "name": "quant",
+diff --git a/src/contracts/limits.ts b/src/contracts/limits.ts
+--- a/src/contracts/limits.ts
++++ b/src/contracts/limits.ts
+@@ -13,6 +13,8 @@
+ export const REQUEST_MS = {
+   tauric: 30_000,
+   polymarket: 10_000,
++  /** The CFTC's public reporting service: a Socrata query over a week of reports. */
++  cftc: 30_000,
+   /** Yahoo, every request including its cookie set-up and the answer's body. */
+   yahoo: 30_000,
+   /** The model server's model list, asked once for the context window. */
+diff --git a/src/contracts/messages.ts b/src/contracts/messages.ts
+--- a/src/contracts/messages.ts
++++ b/src/contracts/messages.ts
+@@ -127,8 +127,8 @@
+   An OpenAI-compatible server   set ${baseUrlVar} and ${modelVar} (the model as the server names it),
+                                 and if the server needs a key: ${app} key model
+ 
+-A Tauric API key also brings filings, statements, news and more. Without one, prices come from Yahoo and
+-event odds from Polymarket; the rest is not available.
++A Tauric API key also brings filings, statements, news and more. Without one, prices come from Yahoo, event
++odds from Polymarket and positioning from the CFTC; the rest is not available.
+ `,
+ 
+   // ChatGPT sign-in commands
+@@ -813,6 +813,8 @@
+   "tool.seriesEmpty": () => "no periods",
+   "tool.series": ({ count, latest }: { count: number; latest: string }) => `${count} periods to ${latest}`,
+   "tool.markets": ({ count }: { count: number }) => (count ? `${count} open markets` : "no open markets"),
++  "tool.commitments": ({ market, through }: { market: string; through: string }) =>
++    `${market}: COT to ${through}`,
+ 
+   // Tool calls
+   "call.cancelled": () => "The call was cancelled.",
+diff --git a/src/data/capabilities.ts b/src/data/capabilities.ts
+--- a/src/data/capabilities.ts
++++ b/src/data/capabilities.ts
+@@ -2,7 +2,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ /**
+  * What the tools can ask for, one interface per capability, with result types of our own. Providers
+- * (data/tauric, data/yahoo, data/polymarket) implement the capabilities they offer; the router
++ * (data/tauric, data/yahoo, data/polymarket, data/cftc) implement the capabilities they offer; the router
+  * (data/router.ts) picks among them by the routing table (data/routes.ts). Nothing above data/
+  * knows which provider answered except through `source` and `notes` on each result.
+  */
+@@ -834,6 +834,81 @@
+   search(topic: string, now: Date, call?: Call): Promise<Sourced<MarketSearch>>;
+ }
+ 
++// Commitments of traders -----------------------------------------------------------------------
++
++/** One trader class's positions in a report: its longs and shorts, their net, and how they changed. */
++export type CotTrader = {
++  label: string;
++  long: number | null;
++  short: number | null;
++  net: number | null;
++  /** The net's change from the report before, when both reports give the sides. */
++  netChange: number | null;
++  /** The class's share of open interest, in percent. */
++  pctLong: number | null;
++  pctShort: number | null;
++};
++
++/** What the report family's lead trader class says: its side, its change, and where it sits in the window. */
++export type CotLead = {
++  label: string;
++  net: number;
++  netChange: number;
++  /** The share of the window's reports whose net was at or below this one, in percent. */
++  percentile: number;
++  /** The reports the percentile is over: those that carry both sides of the class. */
++  window: number;
++  side: "net long" | "net short" | "flat";
++  crowding: "crowded long" | "crowded short" | "middle";
++};
++
++export type CotReport = { reportDate: string; net: number };
++
++/** One read of the reports: the market matched, the latest report released by the day asked about, and the classes. */
++export type CommitmentsOfTraders = {
++  /** The market the reports cover, as the source names it. */
++  market: string;
++  /** The report family: Traders in Financial Futures, Disaggregated or Legacy. */
++  dataset: string;
++  /** The trader class the family reads as its signal. */
++  lead: string;
++  /** The query that found the market. */
++  query: string;
++  /** The topic asked for, when a proxy market answered it. */
++  fallbackFrom?: string;
++  /** The Tuesday the latest report is a snapshot of. */
++  latestReportDate: string;
++  /** Estimated release date only, not a verified publication/vintage timestamp. */
++  releaseDate: string;
++  releaseDateKind: "estimated";
++  /** When this payload's source rows were actually fetched (including cached observations). */
++  observedAt: string;
++  historicalUseAllowed: false;
++  freshness: "expected" | "older_than_expected";
++  /** The day the read is for; no later report is served. */
++  asOf: string;
++  /** Released weekly reports in the window. */
++  reports: number;
++  openInterest: number | null;
++  openInterestChange: number | null;
++  traders: CotTrader[];
++  leadSignal: CotLead | null;
++  /** The lead class's net in the latest reports, newest first. */
++  recent: CotReport[];
++};
++
++export interface Positioning {
++  /**
++   * The commitments for the futures market `topic` names (or a ticker whose proxy is read), from reports
++   * observed today; this is not an archival source. A historical or future asOf is unsupported.
++   */
++  commitments(
++    topic: string | undefined,
++    query: { weeks: number; asOf: string },
++    call?: Call,
++  ): Promise<Sourced<CommitmentsOfTraders>>;
++}
++
+ // The whole set --------------------------------------------------------------------------------
+ 
+ export type Capabilities = {
+@@ -852,6 +927,7 @@
+   instruments: Instruments;
+   markets: Markets;
+   predictionMarkets: PredictionMarkets;
++  positioning: Positioning;
+ };
+ export type Capability = keyof Capabilities;
+ 
+@@ -872,6 +948,7 @@
+   instruments: ["search"],
+   markets: ["view"],
+   predictionMarkets: ["search"],
++  positioning: ["commitments"],
+ };
+ 
+ /** A capability as a provider implements it: the same methods, answering the data alone (the router adds the rest). */
+diff --git a/src/data/cftc/client.ts b/src/data/cftc/client.ts
+new file mode 100644
+--- /dev/null
++++ b/src/data/cftc/client.ts
+@@ -0,0 +1,648 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++/**
++ * CFTC Commitments of Traders as a source (no key): who is net long or short a futures market, by trader
++ * class, and how the position changed week on week. Positions are Tuesday snapshots, typically published
++ * on Friday. This source provides the current, possibly revised dataset, not archived release vintages.
++ * Only same-UTC-day research is supported: the HTTP observation is recorded, and the three-day delay
++ * is a conservative date filter, not proof of an actual publication date.
++ *
++ * COT is published weekly, so answers are cached for as long as the cache already holds the latest report
++ * the day asked about expects; a refresh that fails on the network serves what the cache has, rather than
++ * dropping the signal. The cache lives as long as this client, which a run's tools share.
++ */
++import { z } from "zod";
++import { message } from "../../contracts/index.js";
++import { ANSWER_BYTES, REQUEST_MS } from "../../contracts/limits.js";
++import { bounded } from "../bounded.js";
++import type { Call, CommitmentsOfTraders, CotLead, CotReport, CotTrader } from "../capabilities.js";
++import { DataError } from "../errors.js";
++
++const SOURCE = "CFTC";
++const BASE = "https://publicreporting.cftc.gov/resource";
++const REPORT_DATE = "report_date_as_yyyy_mm_dd";
++/** A Tuesday snapshot is typically published on Friday; reports are served this many days later. */
++const RELEASE_LAG_DAYS = 3;
++/** Rows one search asks for: enough that the longest window of one market stays inside it. */
++const SEARCH_LIMIT = 500;
++const MIN_WEEKS = 4;
++const MAX_WEEKS = 260;
++/** An answer with no report date is asked for again after this long; one with dates is governed by them. */
++const EMPTY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
++/** Queries whose rows are kept: a run reads a few markets, and each answer can hold 500 rows. */
++const MAX_CACHED_QUERIES = 12;
++const DEFAULT_MARKET = "E-MINI S&P 500";
++/** The reports the recent net table shows. */
++const RECENT_SHOWN = 6;
++const DAY_MS = 24 * 60 * 60 * 1000;
++
++/** One trader class in a report family: the fields its positions, changes and shares of interest are in. */
++type TraderSpec = {
++  label: string;
++  long: string;
++  short: string;
++  changeLong: string;
++  changeShort: string;
++  pctLong: string;
++  pctShort: string;
++};
++
++type Dataset = {
++  id: string;
++  label: string;
++  /** The trader class the family reads as its signal. */
++  lead: string;
++  traders: readonly TraderSpec[];
++};
++
++/**
++ * The report families, most specific first: a market's score is compared across them, so a tie keeps the
++ * earlier family. The field names are the CFTC's own, one per column of its combined futures-and-options
++ * reports.
++ */
++const DATASETS: readonly Dataset[] = [
++  {
++    id: "yw9f-hn96",
++    label: "Traders in Financial Futures (combined)",
++    lead: "Leveraged Funds",
++    traders: [
++      {
++        label: "Dealer/Intermediary",
++        long: "dealer_positions_long_all",
++        short: "dealer_positions_short_all",
++        changeLong: "change_in_dealer_long_all",
++        changeShort: "change_in_dealer_short_all",
++        pctLong: "pct_of_oi_dealer_long_all",
++        pctShort: "pct_of_oi_dealer_short_all",
++      },
++      {
++        label: "Asset Manager/Institutional",
++        long: "asset_mgr_positions_long",
++        short: "asset_mgr_positions_short",
++        changeLong: "change_in_asset_mgr_long",
++        changeShort: "change_in_asset_mgr_short",
++        pctLong: "pct_of_oi_asset_mgr_long",
++        pctShort: "pct_of_oi_asset_mgr_short",
++      },
++      {
++        label: "Leveraged Funds",
++        long: "lev_money_positions_long",
++        short: "lev_money_positions_short",
++        changeLong: "change_in_lev_money_long",
++        changeShort: "change_in_lev_money_short",
++        pctLong: "pct_of_oi_lev_money_long",
++        pctShort: "pct_of_oi_lev_money_short",
++      },
++      {
++        label: "Other Reportables",
++        long: "other_rept_positions_long",
++        short: "other_rept_positions_short",
++        changeLong: "change_in_other_rept_long",
++        changeShort: "change_in_other_rept_short",
++        pctLong: "pct_of_oi_other_rept_long",
++        pctShort: "pct_of_oi_other_rept_short",
++      },
++    ],
++  },
++  {
++    id: "kh3c-gbw2",
++    label: "Disaggregated (combined)",
++    lead: "Managed Money",
++    traders: [
++      {
++        label: "Producer/Merchant",
++        long: "prod_merc_positions_long",
++        short: "prod_merc_positions_short",
++        changeLong: "change_in_prod_merc_long",
++        changeShort: "change_in_prod_merc_short",
++        pctLong: "pct_of_oi_prod_merc_long",
++        pctShort: "pct_of_oi_prod_merc_short",
++      },
++      {
++        label: "Swap Dealers",
++        long: "swap_positions_long_all",
++        short: "swap__positions_short_all",
++        changeLong: "change_in_swap_long_all",
++        changeShort: "change_in_swap_short_all",
++        pctLong: "pct_of_oi_swap_long_all",
++        pctShort: "pct_of_oi_swap_short_all",
++      },
++      {
++        label: "Managed Money",
++        long: "m_money_positions_long_all",
++        short: "m_money_positions_short_all",
++        changeLong: "change_in_m_money_long_all",
++        changeShort: "change_in_m_money_short_all",
++        pctLong: "pct_of_oi_m_money_long_all",
++        pctShort: "pct_of_oi_m_money_short_all",
++      },
++      {
++        label: "Other Reportables",
++        long: "other_rept_positions_long",
++        short: "other_rept_positions_short",
++        changeLong: "change_in_other_rept_long",
++        changeShort: "change_in_other_rept_short",
++        pctLong: "pct_of_oi_other_rept_long",
++        pctShort: "pct_of_oi_other_rept_short",
++      },
++    ],
++  },
++  {
++    id: "jun7-fc8e",
++    label: "Legacy (combined)",
++    lead: "Non-Commercial",
++    traders: [
++      {
++        label: "Commercial",
++        long: "comm_positions_long_all",
++        short: "comm_positions_short_all",
++        changeLong: "change_in_comm_long_all",
++        changeShort: "change_in_comm_short_all",
++        pctLong: "pct_of_oi_comm_long_all",
++        pctShort: "pct_of_oi_comm_short_all",
++      },
++      {
++        label: "Non-Commercial",
++        long: "noncomm_positions_long_all",
++        short: "noncomm_positions_short_all",
++        changeLong: "change_in_noncomm_long_all",
++        changeShort: "change_in_noncomm_short_all",
++        pctLong: "pct_of_oi_noncomm_long_all",
++        pctShort: "pct_of_oi_noncomm_short_all",
++      },
++      {
++        label: "Nonreportable",
++        long: "nonrept_positions_long_all",
++        short: "nonrept_positions_short_all",
++        changeLong: "change_in_nonrept_long_all",
++        changeShort: "change_in_nonrept_short_all",
++        pctLong: "pct_of_oi_nonrept_long_all",
++        pctShort: "pct_of_oi_nonrept_short_all",
++      },
++    ],
++  },
++];
++
++/** Equity and commodity funds read a futures market; the futures market they track answers for them. */
++const TICKER_PROXIES: Readonly<Record<string, string>> = {
++  SPY: "E-MINI S&P 500",
++  IVV: "E-MINI S&P 500",
++  VOO: "E-MINI S&P 500",
++  QQQ: "NASDAQ-100 STOCK INDEX",
++  TQQQ: "NASDAQ-100 STOCK INDEX",
++  SQQQ: "NASDAQ-100 STOCK INDEX",
++  IWM: "RUSSELL 2000",
++  GLD: "GOLD",
++  SLV: "SILVER",
++  USO: "CRUDE OIL",
++  UUP: "U.S. DOLLAR INDEX",
++  TLT: "10-YEAR U.S. TREASURY NOTE",
++  BTC: "BITCOIN",
++  BTCUSD: "BITCOIN",
++  ETH: "ETHER",
++  ETHUSD: "ETHER",
++};
++
++/** A row of a Socrata answer: the columns this client reads, as the source spells them. */
++type Row = Record<string, unknown>;
++
++const answerSchema = z.array(z.record(z.string(), z.unknown()));
++
++/** The row's text, whether the source wrote it as text or as a number. */
++function text(row: Row, key: string): string {
++  const value = row[key];
++  if (typeof value === "string") return value;
++  if (typeof value === "number" && Number.isFinite(value)) return String(value);
++  return "";
++}
++
++/** The row's number: empty, ".", or anything unreadable is no value. */
++function num(row: Row, key: string): number | undefined {
++  const value = row[key];
++  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
++  if (typeof value !== "string") return undefined;
++  const written = value.trim();
++  if (!written || written === ".") return undefined;
++  const parsed = Number(written.replaceAll(",", ""));
++  return Number.isFinite(parsed) ? parsed : undefined;
++}
++
++/** A day on the calendar, from a date or a date-time as the source writes it. */
++function parseDay(value: string | undefined): Date | undefined {
++  if (!value) return undefined;
++  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
++  if (!match) return undefined;
++  const [, year = "", month = "", day = ""] = match;
++  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
++  if (
++    parsed.getUTCFullYear() !== Number(year) ||
++    parsed.getUTCMonth() !== Number(month) - 1 ||
++    parsed.getUTCDate() !== Number(day)
++  )
++    return undefined;
++  return parsed;
++}
++
++function addDays(day: Date, days: number): Date {
++  return new Date(day.getTime() + days * DAY_MS);
++}
++
++function isoDay(day: Date): string {
++  return day.toISOString().slice(0, 10);
++}
++
++/** The day a report's row describes, or 0 when it has none. */
++function reportDay(row: Row): number {
++  return parseDay(text(row, REPORT_DATE))?.getTime() ?? 0;
++}
++
++/** Estimate-only filter; the source must also return the row in a same-day observation. */
++function releasedBy(asOf: Date, report: Date): boolean {
++  return addDays(report, RELEASE_LAG_DAYS).getTime() <= asOf.getTime();
++}
++
++/**
++ * The newest Tuesday snapshot expected to be public by `asOf`: the most recent Tuesday on or before the
++ * day the release lag leaves.
++ */
++function expectedLatest(asOf: Date): Date {
++  const cutoff = addDays(asOf, -RELEASE_LAG_DAYS);
++  const daysSinceTuesday = (cutoff.getUTCDay() - 2 + 7) % 7;
++  return addDays(cutoff, -daysSinceTuesday);
++}
++
++function latestReport(rows: readonly Row[]): Date | undefined {
++  let latest: Date | undefined;
++  for (const row of rows) {
++    const day = parseDay(text(row, REPORT_DATE));
++    if (day && (!latest || day.getTime() > latest.getTime())) latest = day;
++  }
++  return latest;
++}
++
++/**
++ * Whether the cached rows already hold the latest report `asOf` expects; an answer without a report date
++ * is fresh for a day.
++ */
++function fresh(rows: readonly Row[], fetchedAt: number, asOf: Date, wallTime: number): boolean {
++  const latest = latestReport(rows);
++  if (latest) return latest.getTime() >= expectedLatest(asOf).getTime();
++  return wallTime - fetchedAt <= EMPTY_CACHE_TTL_MS;
++}
++
++/** How well a market name answers a query: an exact name first, then a prefix, then words it contains. */
++function marketScore(market: string, query: string): number {
++  const name = market.toLowerCase();
++  const wanted = query.toLowerCase().trim();
++  if (!wanted) return 0;
++  let score = 0;
++  if (name === wanted) score += 100;
++  if (name.startsWith(wanted)) score += 25;
++  if (name.includes(wanted)) score += 60;
++  // A micro contract is a proxy for the full-size one only when it was asked for by that name.
++  if (name.includes("micro") && !wanted.includes("micro")) score -= 6;
++  const tokens = wanted.split(/[^a-z0-9]+/).filter((token) => token.length >= 2);
++  if (tokens.length) {
++    const matched = tokens.filter((token) => name.includes(token)).length;
++    score += matched * 8;
++    if (matched === tokens.length) score += 20;
++  }
++  return score;
++}
++
++function tickerLike(topic: string): boolean {
++  return /^[A-Z][A-Z0-9.-]{0,9}$/.test(topic.trim().toUpperCase());
++}
++
++/** Use a known explicit futures proxy, never an unrelated default for an unsupported ticker. */
++function candidateQueries(topic: string | undefined): string[] {
++  const queries: string[] = [];
++  const add = (value: string | undefined) => {
++    const wanted = value?.trim();
++    if (wanted && !queries.includes(wanted)) queries.push(wanted);
++  };
++  if (topic && tickerLike(topic)) add(TICKER_PROXIES[topic.trim().toUpperCase()]);
++  add(topic);
++  if (!queries.length) add(DEFAULT_MARKET);
++  return queries;
++}
++
++type Match = {
++  dataset: Dataset;
++  query: string;
++  market: string;
++  score: number;
++  observedAt: number;
++  /** Newest first, inside the window, and only reports released by the day asked about. */
++  rows: Row[];
++};
++
++/**
++ * The market a dataset's released rows answer the query with: the best score, a later report breaking a
++ * tie, and no match when nothing scores above zero.
++ */
++function matchMarket(
++  dataset: Dataset,
++  rows: readonly Row[],
++  query: string,
++  asOf: Date,
++  weeks: number,
++  observedAt: number,
++): Match | undefined {
++  const byMarket = new Map<string, Row[]>();
++  for (const row of rows) {
++    const day = parseDay(text(row, REPORT_DATE));
++    if (!day || !releasedBy(asOf, day)) continue;
++    const market = (text(row, "market_and_exchange_names") || text(row, "contract_market_name")).trim();
++    if (!market) continue;
++    const found = byMarket.get(market);
++    if (found) found.push(row);
++    else byMarket.set(market, [row]);
++  }
++  let best: Match | undefined;
++  let bestLatest = 0;
++  for (const [market, marketRows] of byMarket) {
++    const ordered = [...marketRows].sort((a, b) => reportDay(b) - reportDay(a));
++    const first = ordered[0];
++    const latest = first ? parseDay(text(first, REPORT_DATE)) : undefined;
++    if (!latest) continue;
++    const score = marketScore(market, query);
++    if (!best || score > best.score || (score === best.score && latest.getTime() > bestLatest)) {
++      best = { dataset, query, market, score, observedAt, rows: ordered.slice(0, weeks) };
++      bestLatest = latest.getTime();
++    }
++  }
++  return best && best.score > 0 ? best : undefined;
++}
++
++/** The classes' positions in the latest report, their weekly net change, and their share of interest. */
++function tradersOf(match: Match): CotTrader[] {
++  const latest = match.rows[0];
++  if (!latest) return [];
++  const previous = match.rows[1];
++  const openInterest = num(latest, "open_interest_all");
++  const traders: CotTrader[] = [];
++  for (const spec of match.dataset.traders) {
++    const long = num(latest, spec.long);
++    const short = num(latest, spec.short);
++    if (long === undefined && short === undefined) continue;
++    const net = long === undefined || short === undefined ? null : long - short;
++
++    // The change comes from the report before when both give the sides; otherwise from the source's own
++    // change columns, which are read only when both exist.
++    let netChange: number | null = null;
++    if (previous && net !== null) {
++      const previousLong = num(previous, spec.long);
++      const previousShort = num(previous, spec.short);
++      if (previousLong !== undefined && previousShort !== undefined)
++        netChange = net - (previousLong - previousShort);
++    }
++    if (netChange === null) {
++      const changeLong = num(latest, spec.changeLong);
++      const changeShort = num(latest, spec.changeShort);
++      if (changeLong !== undefined && changeShort !== undefined) netChange = changeLong - changeShort;
++    }
++
++    let pctLong = num(latest, spec.pctLong) ?? null;
++    let pctShort = num(latest, spec.pctShort) ?? null;
++    if (openInterest !== undefined && openInterest > 0) {
++      if (pctLong === null && long !== undefined) pctLong = (long / openInterest) * 100;
++      if (pctShort === null && short !== undefined) pctShort = (short / openInterest) * 100;
++    }
++    traders.push({
++      label: spec.label,
++      long: long ?? null,
++      short: short ?? null,
++      net,
++      netChange,
++      pctLong,
++      pctShort,
++    });
++  }
++  return traders;
++}
++
++/** What the family's lead class says: its side, its weekly change, and where its net sits in the window. */
++function leadOf(match: Match): CotLead | null {
++  const spec = match.dataset.traders.find((trader) => trader.label === match.dataset.lead);
++  if (!spec) return null;
++  const latestRow = match.rows[0];
++  const previousRow = match.rows[1];
++  if (
++    !latestRow ||
++    !previousRow ||
++    num(latestRow, spec.long) === undefined ||
++    num(latestRow, spec.short) === undefined ||
++    num(previousRow, spec.long) === undefined ||
++    num(previousRow, spec.short) === undefined
++  )
++    return null;
++  const series: number[] = [];
++  for (const row of [...match.rows].reverse()) {
++    const long = num(row, spec.long);
++    const short = num(row, spec.short);
++    if (long !== undefined && short !== undefined) series.push(long - short);
++  }
++  const latest = series.at(-1);
++  const previous = series.at(-2);
++  if (latest === undefined || previous === undefined) return null;
++  // The share of the window at or below the latest net: how crowded the position is in its own history.
++  const percentile = (series.filter((value) => value <= latest).length / series.length) * 100;
++  return {
++    label: spec.label,
++    net: latest,
++    netChange: latest - previous,
++    percentile,
++    window: series.length,
++    side: latest > 0 ? "net long" : latest < 0 ? "net short" : "flat",
++    crowding: percentile >= 80 ? "crowded long" : percentile <= 20 ? "crowded short" : "middle",
++  };
++}
++
++/** The lead class's net in the latest released reports, newest first. */
++function recentOf(match: Match): CotReport[] {
++  const spec = match.dataset.traders.find((trader) => trader.label === match.dataset.lead);
++  if (!spec) return [];
++  const reports: CotReport[] = [];
++  for (const row of match.rows.slice(0, RECENT_SHOWN)) {
++    const day = parseDay(text(row, REPORT_DATE));
++    const long = num(row, spec.long);
++    const short = num(row, spec.short);
++    if (!day || long === undefined || short === undefined) continue;
++    reports.push({ reportDate: isoDay(day), net: long - short });
++  }
++  return reports;
++}
++
++function readMatch(match: Match, asOf: Date): CommitmentsOfTraders {
++  const latest = match.rows[0];
++  const latestDay = latest ? parseDay(text(latest, REPORT_DATE)) : undefined;
++  if (!latest || !latestDay)
++    throw new DataError("unavailable", "CFTC's answer held no usable report date.", { source: SOURCE });
++  return {
++    market: match.market,
++    dataset: match.dataset.label,
++    lead: match.dataset.lead,
++    query: match.query,
++    latestReportDate: isoDay(latestDay),
++    releaseDate: isoDay(addDays(latestDay, RELEASE_LAG_DAYS)),
++    releaseDateKind: "estimated",
++    observedAt: new Date(match.observedAt).toISOString(),
++    historicalUseAllowed: false,
++    freshness: latestDay.getTime() >= expectedLatest(asOf).getTime() ? "expected" : "older_than_expected",
++    asOf: isoDay(asOf),
++    reports: match.rows.length,
++    openInterest: num(latest, "open_interest_all") ?? null,
++    openInterestChange: num(latest, "change_in_open_interest_all") ?? null,
++    traders: tradersOf(match),
++    leadSignal: leadOf(match),
++    recent: recentOf(match),
++  };
++}
++
++/** Kinds after which the cache's rows are served: the source could not answer, but it answered before. */
++const FALL_BACK: ReadonlySet<string> = new Set(["unavailable", "rate_limited"]);
++
++export class CftcClient {
++  private readonly cache = new Map<string, { rows: Row[]; fetchedAt: number }>();
++
++  constructor(
++    private readonly fetchImpl: typeof globalThis.fetch = fetch,
++    private readonly wallNow: () => Date = () => new Date(),
++  ) {}
++
++  async commitments(
++    topic: string | undefined,
++    { weeks, asOf: on }: { weeks: number; asOf: string },
++    call: Call = {},
++  ): Promise<CommitmentsOfTraders> {
++    const asOf = parseDay(on);
++    if (!asOf || isoDay(asOf) !== on)
++      throw new DataError("invalid", `"${on}" is not a date as YYYY-MM-DD.`, { source: SOURCE });
++    // Socrata publishes current data, possibly revised; an assumed release delay cannot prove that a
++    // row was public in a past session. Fail closed, before any network request, for historical research.
++    if (on !== isoDay(this.wallNow()))
++      throw new DataError(
++        "unsupported",
++        "CFTC historical or future reads require verified release/vintage data; this source only supports current-day observations.",
++        { source: SOURCE },
++      );
++    const window = Math.max(MIN_WEEKS, Math.min(Math.trunc(weeks), MAX_WEEKS));
++    const queries = candidateQueries(topic);
++
++    let best: Match | undefined;
++    let failure: DataError | undefined;
++    for (const query of queries) {
++      for (const dataset of DATASETS) {
++        let observation: { rows: Row[]; fetchedAt: number };
++        try {
++          observation = await this.rowsFor(dataset, query, asOf, call.signal);
++        } catch (error) {
++          if (call.signal?.aborted) throw error;
++          if (!(error instanceof DataError)) throw error;
++          failure = error;
++          continue;
++        }
++        // Prevent a long request spanning midnight from recording a next-day observation as of today.
++        if (isoDay(new Date(observation.fetchedAt)) > on) continue;
++        const match = matchMarket(dataset, observation.rows, query, asOf, window, observation.fetchedAt);
++        if (match && (!best || match.score > best.score)) best = match;
++      }
++      // The first query with a credible match is the read: a proxy is not asked once the market named is found.
++      if (best) break;
++    }
++
++    if (!best) {
++      if (failure) throw failure;
++      const tried = queries.map((query) => `"${query}"`).join(", ");
++      throw new DataError(
++        "no_data",
++        `No released CFTC Commitments of Traders market matched ${tried} as of ${isoDay(asOf)}. Use a futures ` +
++          "market name such as E-MINI S&P 500, NASDAQ-100, 10-YEAR U.S. TREASURY NOTE, CRUDE OIL, GOLD or BITCOIN, " +
++          "or a fund whose futures proxy is read (SPY, QQQ, IWM, GLD, TLT, USO, UUP, BTC).",
++        { source: SOURCE },
++      );
++    }
++    const answer = readMatch(best, asOf);
++    return topic && best.query !== topic ? { ...answer, fallbackFrom: topic } : answer;
++  }
++
++  /** The dataset's rows for a query, from the cache while it holds the latest report expected, else fetched. */
++  private async rowsFor(
++    dataset: Dataset,
++    query: string,
++    asOf: Date,
++    signal?: AbortSignal,
++  ): Promise<{ rows: Row[]; fetchedAt: number }> {
++    const key = `${dataset.id}\n${query.trim().toLowerCase()}`;
++    const cached = this.cache.get(key);
++    if (cached && fresh(cached.rows, cached.fetchedAt, asOf, this.wallNow().getTime())) return cached;
++    try {
++      const rows = await this.request(dataset, query, signal);
++      // Newest first: a refreshed query moves to the end, and the least recently fetched is dropped.
++      this.cache.delete(key);
++      const observation = { rows, fetchedAt: this.wallNow().getTime() };
++      this.cache.set(key, observation);
++      while (this.cache.size > MAX_CACHED_QUERIES) {
++        const oldest = this.cache.keys().next().value;
++        if (oldest === undefined) break;
++        this.cache.delete(oldest);
++      }
++      return observation;
++    } catch (error) {
++      // A failure of the source or its transport, not of the request: what the cache has still describes the
++      // market, and is better than no read at all.
++      if (cached && !signal?.aborted && error instanceof DataError && FALL_BACK.has(error.kind))
++        return cached;
++      throw error;
++    }
++  }
++
++  private async request(dataset: Dataset, query: string, signal?: AbortSignal): Promise<Row[]> {
++    const params = new URLSearchParams({
++      $q: query,
++      $order: `${REPORT_DATE} DESC`,
++      $limit: String(SEARCH_LIMIT),
++    });
++    let response: Response;
++    try {
++      response = await this.fetchImpl(`${BASE}/${dataset.id}.json?${params}`, {
++        signal: AbortSignal.any([AbortSignal.timeout(REQUEST_MS.cftc), ...(signal ? [signal] : [])]),
++      });
++    } catch (error) {
++      if (signal?.aborted) throw error;
++      throw new DataError("unavailable", "CFTC's Commitments of Traders service could not be reached.", {
++        source: SOURCE,
++      });
++    }
++    if (response.status === 429) {
++      throw new DataError("rate_limited", "CFTC is limiting requests.", { source: SOURCE, status: 429 });
++    }
++    if (!response.ok) {
++      throw new DataError("unavailable", `CFTC answered ${response.status}.`, {
++        source: SOURCE,
++        status: response.status,
++      });
++    }
++    const body = await bounded(
++      response,
++      ANSWER_BYTES,
++      () =>
++        new DataError("unavailable", message("data.answerTooLong", { source: SOURCE, bytes: ANSWER_BYTES }), {
++          source: SOURCE,
++        }),
++    )
++      .json()
++      .catch((error: unknown) => {
++        if (error instanceof DataError) throw error;
++        return undefined;
++      });
++    const parsed = answerSchema.safeParse(body);
++    if (!parsed.success) {
++      throw new DataError("unavailable", "CFTC answered in a form this client does not read.", {
++        source: SOURCE,
++      });
++    }
++    return parsed.data;
++  }
++}
+diff --git a/src/data/cftc/provider.ts b/src/data/cftc/provider.ts
+new file mode 100644
+--- /dev/null
++++ b/src/data/cftc/provider.ts
+@@ -0,0 +1,14 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++/** CFTC as a provider: Commitments of Traders positioning by futures market. */
++import type { DataProvider } from "../capabilities.js";
++import type { CftcClient } from "./client.js";
++
++export function cftcProvider(client: CftcClient): DataProvider {
++  return {
++    name: "CFTC",
++    capabilities: {
++      positioning: { commitments: (topic, query, call) => client.commitments(topic, query, call) },
++    },
++  };
++}
+diff --git a/src/data/router.ts b/src/data/router.ts
+--- a/src/data/router.ts
++++ b/src/data/router.ts
+@@ -52,6 +52,7 @@
+   instruments: "Instrument search",
+   markets: "Market overviews",
+   predictionMarkets: "Prediction markets",
++  positioning: "Commitments of traders",
+ };
+ 
+ type Routed = {
+diff --git a/src/data/routes.ts b/src/data/routes.ts
+--- a/src/data/routes.ts
++++ b/src/data/routes.ts
+@@ -2,12 +2,13 @@
+ // SPDX-License-Identifier: Apache-2.0
+ /**
+  * The one place that says which providers serve each capability, in order: Tauric first, then Yahoo
+- * where Yahoo serves it (quotes and daily price history); prediction-market odds come from Polymarket.
+- * A provider that is not configured, or does not implement the method asked, is skipped.
++ * where Yahoo serves it (quotes and daily price history); prediction-market odds come from Polymarket,
++ * and Commitments of Traders positioning from the CFTC. A provider that is not configured, or does not
++ * implement the method asked, is skipped.
+  */
+ import type { Capability } from "./capabilities.js";
+ 
+-export type ProviderName = "tauric" | "yahoo" | "polymarket";
++export type ProviderName = "tauric" | "yahoo" | "polymarket" | "cftc";
+ 
+ export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } = {
+   quotes: ["tauric", "yahoo"],
+@@ -25,4 +26,5 @@
+   crossSections: ["tauric"],
+   markets: ["tauric"],
+   predictionMarkets: ["polymarket"],
++  positioning: ["cftc"],
+ };
+diff --git a/src/engine/factory.ts b/src/engine/factory.ts
+--- a/src/engine/factory.ts
++++ b/src/engine/factory.ts
+@@ -19,6 +19,8 @@
+ } from "../contracts/index.js";
+ import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
+ import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
++import { CftcClient } from "../data/cftc/client.js";
++import { cftcProvider } from "../data/cftc/provider.js";
+ import { DataError } from "../data/errors.js";
+ import { PolymarketClient } from "../data/polymarket/client.js";
+ import { polymarketProvider } from "../data/polymarket/provider.js";
+@@ -258,7 +260,7 @@
+   });
+ }
+ 
+-/** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */
++/** The providers a setup has: Tauric with a key; Yahoo, Polymarket and the CFTC need none. */
+ export function dataProviders(
+   settings: Pick<EngineSettings, "tauricKey" | "fetch">,
+   clock: Clock = () => new Date(),
+@@ -276,6 +278,7 @@
+       : {}),
+     yahoo: yahooProvider({ now: clock, ...(settings.fetch ? { fetch: settings.fetch } : {}) }),
+     polymarket: polymarketProvider(new PolymarketClient(settings.fetch ?? fetch)),
++    cftc: cftcProvider(new CftcClient(settings.fetch ?? fetch)),
+   };
+ }
+ 
+diff --git a/src/tools/catalog.ts b/src/tools/catalog.ts
+--- a/src/tools/catalog.ts
++++ b/src/tools/catalog.ts
+@@ -4,6 +4,7 @@
+ import type { Clock } from "../contracts/index.js";
+ import type { Capabilities, Capability } from "../data/capabilities.js";
+ import { calcTool } from "./calc.js";
++import { commitmentsOfTradersTool } from "./commitments-of-traders.js";
+ import { estimatesTool, ownershipTool, profileTool } from "./company.js";
+ import { corporateActionsTool } from "./corporate-actions.js";
+ import { correlationTool } from "./correlation.js";
+@@ -74,6 +75,11 @@
+     capability: "predictionMarkets",
+     make: (data, clock) => predictionMarketsTool(data.predictionMarkets, clock),
+   },
++  {
++    name: "commitments_of_traders",
++    capability: "positioning",
++    make: (data, clock) => commitmentsOfTradersTool(data.positioning, clock),
++  },
+ ];
+ 
+ /** The names of the data tools, which agents may name. */
+diff --git a/src/tools/commitments-of-traders.ts b/src/tools/commitments-of-traders.ts
+new file mode 100644
+--- /dev/null
++++ b/src/tools/commitments-of-traders.ts
+@@ -0,0 +1,193 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++/**
++ * CFTC Commitments of Traders: who is net long or short a futures market, by trader class, how the position
++ * changed week on week, and how crowded it is in its own history. A positioning read, not a timing signal.
++ */
++import { z } from "zod";
++import { type Clock, message, systemClock } from "../contracts/index.js";
++import type { Positioning } from "../data/capabilities.js";
++import { referenceTo } from "./references.js";
++import { defineTool } from "./tool.js";
++import { oneLine, provenanceOf, roomIn, shownOf } from "./tool-text.js";
++
++const TRADER = z.object({
++  label: z.string(),
++  long: z.number().nullable(),
++  short: z.number().nullable(),
++  net: z.number().nullable(),
++  netChange: z.number().nullable(),
++  pctLong: z.number().nullable(),
++  pctShort: z.number().nullable(),
++});
++const LEAD = z.object({
++  label: z.string(),
++  net: z.number(),
++  netChange: z.number(),
++  percentile: z.number(),
++  window: z.number().int(),
++  side: z.enum(["net long", "net short", "flat"]),
++  crowding: z.enum(["crowded long", "crowded short", "middle"]),
++});
++const REPORT = z.object({ reportDate: z.string(), net: z.number() });
++const OUT = z.object({
++  market: z.string(),
++  dataset: z.string(),
++  lead: z.string(),
++  query: z.string(),
++  fallbackFrom: z.string().optional(),
++  latestReportDate: z.string(),
++  releaseDate: z.string(),
++  releaseDateKind: z.literal("estimated"),
++  observedAt: z.iso.datetime(),
++  historicalUseAllowed: z.literal(false),
++  freshness: z.enum(["expected", "older_than_expected"]),
++  asOf: z.string(),
++  reports: z.number().int(),
++  openInterest: z.number().nullable(),
++  openInterestChange: z.number().nullable(),
++  traders: z.array(TRADER),
++  leadSignal: LEAD.nullable(),
++  recent: z.array(REPORT),
++});
++
++/** A whole number with separators; no value stays words, so a column of figures still reads. */
++function whole(value: number | null): string {
++  if (value === null) return "no value";
++  const rounded = Math.round(value);
++  return (rounded === 0 ? 0 : rounded).toLocaleString("en-US");
++}
++
++/** A whole number with its sign, for a change: "+1,500", "-500", "0". */
++function signed(value: number | null): string {
++  if (value === null) return "no value";
++  const rounded = Math.round(value);
++  const size = (rounded === 0 ? 0 : Math.abs(rounded)).toLocaleString("en-US");
++  return rounded > 0 ? `+${size}` : rounded < 0 ? `-${size}` : "0";
++}
++
++/** A share of open interest, in percent with one decimal. */
++function percent(value: number | null): string {
++  if (value === null) return "no value";
++  return `${value.toFixed(1)}%`;
++}
++
++/** "1st", "2nd", "3rd", "11th", ..., "100th". */
++function ordinal(value: number): string {
++  const rounded = Math.round(value);
++  const rest = rounded % 100;
++  const suffix =
++    rest >= 11 && rest <= 13
++      ? "th"
++      : rounded % 10 === 1
++        ? "st"
++        : rounded % 10 === 2
++          ? "nd"
++          : rounded % 10 === 3
++            ? "rd"
++            : "th";
++  return `${rounded}${suffix}`;
++}
++
++export function commitmentsOfTradersTool(positioning: Positioning, now: Clock = systemClock) {
++  return defineTool({
++    name: "commitments_of_traders",
++    description:
++      "CFTC Commitments of Traders positioning for a futures market (no key): net long and short by trader class " +
++      "(dealers, asset managers, leveraged funds, managed money), the weekly change, and how crowded the lead class " +
++      "is in its own history. Usually Tuesday snapshots, usually released Friday. Current-day data only; " +
++      'not verified historical point-in-time data. Name a futures market ("E-MINI S&P 500", "NASDAQ-100", "CRUDE OIL", "GOLD", ' +
++      '"10-YEAR U.S. TREASURY NOTE", "BITCOIN"), or a fund whose futures proxy is read (SPY, QQQ, IWM, GLD, TLT, USO).',
++    kind: "data",
++    parallelSafe: true,
++    input: z.object({
++      topic: z
++        .string()
++        .trim()
++        .min(2)
++        .max(100)
++        .optional()
++        .describe(
++          'A futures market or a fund with a futures proxy, such as "E-MINI S&P 500", "CRUDE OIL" or "SPY"',
++        ),
++      weeks: z
++        .number()
++        .int()
++        .min(4)
++        .max(260)
++        .default(26)
++        .describe("Trailing released weekly reports to read (26 covers half a year)"),
++    }),
++    output: OUT,
++    async run({ topic, weeks }, { signal }) {
++      const at = now();
++      const asOf = at.toISOString().slice(0, 10);
++      const sourced = await positioning.commitments(topic, { weeks, asOf }, { signal });
++      const answer = sourced.data;
++      return {
++        payload: answer,
++        provenance: provenanceOf(sourced, { subject: answer.market, as_of: answer.latestReportDate }),
++        summary: message("tool.commitments", {
++          market: oneLine(answer.market),
++          through: answer.latestReportDate,
++        }),
++      };
++    },
++    render(answer, { id, room }) {
++      const head = [
++        `${oneLine(answer.market)}: CFTC Commitments of Traders, ${oneLine(answer.dataset)}.`,
++        `Latest observed report: snapshot ${answer.latestReportDate}, estimated release ${answer.releaseDate}; ` +
++          `${answer.reports} observed weekly reports through ${answer.asOf}.`,
++        `Source observed at ${answer.observedAt}; freshness: ${answer.freshness}.`,
++      ];
++      if (answer.openInterest !== null) {
++        const change =
++          answer.openInterestChange !== null ? ` (${signed(answer.openInterestChange)} this week)` : "";
++        head.push(`Open interest: ${whole(answer.openInterest)} contracts${change}.`);
++      }
++      if (answer.fallbackFrom !== undefined) {
++        head.push(
++          `Query fallback used: "${oneLine(answer.query)}" for the requested "${oneLine(answer.fallbackFrom)}".`,
++        );
++      }
++
++      const traderRows = answer.traders.map(
++        (trader) =>
++          `- ${oneLine(trader.label)}: long ${whole(trader.long)}, short ${whole(trader.short)}, ` +
++          `net ${signed(trader.net)}, ${signed(trader.netChange)} this week, ` +
++          `${percent(trader.pctLong)} of open interest long and ${percent(trader.pctShort)} short`,
++      );
++      const lead = answer.leadSignal;
++      const leadLines = lead
++        ? [
++            "",
++            `${oneLine(lead.label)} are ${lead.side} ${whole(Math.abs(lead.net))} contracts ` +
++              `(${signed(lead.netChange)} this week), around the ${ordinal(lead.percentile)} percentile of the last ` +
++              `${lead.window} released reports (${
++                lead.crowding === "middle" ? "middle of its recent range" : lead.crowding
++              }).`,
++          ]
++        : [];
++      const tail = [
++        "",
++        "Positioning is a crowding input, not a timing signal by itself: read it beside trend, macro and event catalysts.",
++        "Release timing is estimated at snapshot + 3 days; official release can shift. Current observations may contain revisions, and must not be used for historical point-in-time backtests.",
++      ];
++      const recentHead = answer.recent.length
++        ? ["", `Recent ${oneLine(answer.lead)} net, newest first:`]
++        : [];
++      const recentRows = answer.recent.map((report) => `- ${report.reportDate}: ${signed(report.net)}`);
++      const roomForRecent = roomIn(room, head, traderRows, leadLines, recentHead, tail);
++      const recent = shownOf(recentRows, roomForRecent, id ? referenceTo(id, "recent") : undefined);
++      return [
++        ...head,
++        "",
++        "Trader class: long, short, net, change this week, share of open interest:",
++        ...traderRows,
++        ...leadLines,
++        ...(recentHead.length ? [...recentHead, ...recent] : []),
++        ...tail,
++      ];
++    },
++  });
++}
+diff --git a/src/tools/index.ts b/src/tools/index.ts
+--- a/src/tools/index.ts
++++ b/src/tools/index.ts
+@@ -1,6 +1,7 @@
+ // Copyright 2026 Tauric Research
+ // SPDX-License-Identifier: Apache-2.0
+ export { calcTool } from "./calc.js";
++export { commitmentsOfTradersTool } from "./commitments-of-traders.js";
+ export { estimatesTool, ownershipTool, profileTool } from "./company.js";
+ export { corporateActionsTool } from "./corporate-actions.js";
+ export { correlationTool } from "./correlation.js";
+diff --git a/scripts/cftc-current.test.ts b/scripts/cftc-current.test.ts
+new file mode 100644
+--- /dev/null
++++ b/scripts/cftc-current.test.ts
+@@ -0,0 +1,115 @@
++// Tests for the optional Maor PR #1782 overlay; entirely offline.
++import { expect, test } from "bun:test";
++import { CftcClient } from "../src/data/cftc/client.js";
++
++const firstFamily = "/yw9f-hn96.json";
++const market = "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE";
++const report = (date: string, long: string | null, short: string) => ({
++  report_date_as_yyyy_mm_dd: date,
++  market_and_exchange_names: market,
++  lev_money_positions_long: long,
++  lev_money_positions_short: short,
++  open_interest_all: "100",
++});
++
++const sample = [
++  report("2026-12-22T00:00:00", "24", "9"),
++  report("2026-12-15T00:00:00", "20", "8"),
++  report("2026-12-08T00:00:00", "16", "8"),
++];
++
++function fixture(rows = sample, day = "2026-12-24T10:00:00Z") {
++  let instant = new Date(day);
++  let unavailable = false;
++  const urls: URL[] = [];
++  const mockFetch: typeof fetch = Object.assign(
++    async (input: Parameters<typeof fetch>[0]) => {
++      const u = new URL(String(input));
++      urls.push(u);
++      if (unavailable) return new Response("unavailable", { status: 503 });
++      return Response.json(u.pathname.endsWith(firstFamily) ? rows : []);
++    },
++    { preconnect: () => undefined },
++  );
++  return {
++    client: new CftcClient(mockFetch, () => instant),
++    urls,
++    failOnNextDay() {
++      instant = new Date("2026-12-25T10:00:00Z");
++      unavailable = true;
++    },
++  };
++}
++
++test("historical and future dates fail closed before any source call", async () => {
++  const { client, urls } = fixture();
++  await expect(client.commitments("SPY", { asOf: "2026-12-23", weeks: 26 })).rejects.toThrow(
++    "historical or future reads",
++  );
++  await expect(client.commitments("SPY", { asOf: "2026-12-25", weeks: 26 })).rejects.toThrow(
++    "historical or future reads",
++  );
++  await expect(client.commitments("SPY", { asOf: "2026-12-24T00:00:00Z", weeks: 26 })).rejects.toThrow(
++    "not a date as YYYY-MM-DD",
++  );
++  expect(urls).toHaveLength(0);
++});
++
++test("explicit futures proxy, excludes rows before estimated release; metadata denies historical use", async () => {
++  const { client, urls } = fixture();
++  const result = await client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 });
++  expect(urls.every((u) => u.hostname === "publicreporting.cftc.gov")).toBe(true);
++  expect(urls[0]?.searchParams.get("$q")).toBe("E-MINI S&P 500");
++  expect(result).toMatchObject({
++    latestReportDate: "2026-12-15",
++    releaseDate: "2026-12-18",
++    releaseDateKind: "estimated",
++    observedAt: "2026-12-24T10:00:00.000Z",
++    historicalUseAllowed: false,
++    freshness: "expected",
++    fallbackFrom: "SPY",
++    leadSignal: { net: 12, netChange: 4 },
++  });
++  expect(result.recent.map((r) => r.reportDate)).toEqual(["2026-12-15", "2026-12-08"]);
++});
++
++test("unmapped equity ticker cannot silently fall back to unrelated S&P 500", async () => {
++  const { client, urls } = fixture();
++  await expect(client.commitments("NVDA", { asOf: "2026-12-24", weeks: 26 })).rejects.toThrow(
++    "No released CFTC Commitments",
++  );
++  expect(urls).toHaveLength(3);
++  expect(urls.every((u) => u.searchParams.get("$q") === "NVDA")).toBe(true);
++});
++
++test("source failure can use old observed data only, clearly showing expected freshness gap", async () => {
++  const { client, failOnNextDay } = fixture(sample.slice(1));
++  const first = await client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 });
++  failOnNextDay();
++  const stale = await client.commitments("SPY", { asOf: "2026-12-25", weeks: 26 });
++  expect(stale.latestReportDate).toBe(first.latestReportDate);
++  expect(stale.observedAt).toBe(first.observedAt);
++  expect(stale.freshness).toBe("older_than_expected");
++});
++
++test("missing latest lead position is not silently replaced by previous report", async () => {
++  const { client } = fixture([report("2026-12-15T00:00:00", null, "8"), ...sample.slice(2)]);
++  const result = await client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 });
++  expect(result.latestReportDate).toBe("2026-12-15");
++  expect(result.leadSignal).toBeNull();
++});
++
++test("a same-day network request crossing midnight cannot become prior-day evidence", async () => {
++  let instant = new Date("2026-12-24T23:59:59Z");
++  const mockFetch: typeof fetch = Object.assign(
++    async () => {
++      instant = new Date("2026-12-25T00:00:01Z");
++      return Response.json(sample);
++    },
++    { preconnect: () => undefined },
++  );
++  const client = new CftcClient(mockFetch, () => instant);
++  await expect(client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 })).rejects.toThrow(
++    "No released CFTC Commitments",
++  );
++});

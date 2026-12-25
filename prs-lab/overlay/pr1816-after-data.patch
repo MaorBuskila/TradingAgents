@@ -1,0 +1,301 @@
+diff --git a/package-lock.json b/package-lock.json
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -25,6 +25,7 @@
+         "react": "19.3.1",
+         "semver": "7.8.6",
+         "string-width": "9.0.0",
++        "ta-lib": "0.8.4",
+         "uuid": "14.0.3",
+         "wrap-ansi": "10.0.2",
+         "yahoo-finance2": "4.0.6",
+@@ -2904,6 +2905,15 @@
+         "url": "https://github.com/chalk/strip-ansi?sponsor=1"
+       }
+     },
++    "node_modules/ta-lib": {
++      "version": "0.8.4",
++      "resolved": "https://registry.npmjs.org/ta-lib/-/ta-lib-0.8.4.tgz",
++      "integrity": "sha512-PAyDeaQMaDdgJE4ljg/Y3jD/wUdaajIIR+UaMdyCW+hCl72Seae3Od+gQvQ4aO39bzXQ3/iD0Aq7b4iuhnn6Wg==",
++      "license": "BSD-3-Clause",
++      "engines": {
++        "node": ">=22.12.0"
++      }
++    },
+     "node_modules/tagged-tag": {
+       "version": "1.0.0",
+       "resolved": "https://registry.npmjs.org/tagged-tag/-/tagged-tag-1.0.0.tgz",
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -49,6 +49,7 @@
+     "react": "19.3.1",
+     "semver": "7.8.6",
+     "string-width": "9.0.0",
++    "ta-lib": "0.8.4",
+     "uuid": "14.0.3",
+     "wrap-ansi": "10.0.2",
+     "yahoo-finance2": "4.0.6",
+diff --git a/src/compute/candlesticks.ts b/src/compute/candlesticks.ts
+new file mode 100644
+--- /dev/null
++++ b/src/compute/candlesticks.ts
+@@ -0,0 +1,70 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++/**
++ * Candlestick patterns of daily bars, found by TA-Lib: its candlestick functions, read through its
++ * function catalogue, so which patterns there are, their names and what a sign means come from the
++ * library. A pattern describes the candles only: TA-Lib does not check the trend that a reversal or a
++ * continuation is read against.
++ */
++import { FuncFlags, Functions, OutputFlags } from "ta-lib/js/abstract";
++
++/** Bars with a price in every field, oldest first. */
++export type Candles = { open: number[]; high: number[]; low: number[]; close: number[] };
++
++/**
++ * A pattern on the session its last candle completes it. A shape TA-Lib makes no call on (a doji, a
++ * spinning top) reads neutral. `weak` is TA-Lib's lesser form (an engulfing body that shares an end with
++ * the one before).
++ */
++export type Hit = {
++  date: string;
++  reading: "bullish" | "bearish" | "neutral";
++  weak?: true;
++};
++
++export type Pattern = {
++  /** TA-Lib's function, such as CDLENGULFING. */
++  function: string;
++  label: string;
++  /** Newest first. */
++  hits: Hit[];
++  /** The sessions that confirmed an earlier hit, newest first, for a pattern TA-Lib confirms (a hikkake). */
++  confirmed?: string[];
++};
++
++/** Each function takes the open, high, low and close alone, and writes one value a bar: 0 for no pattern. */
++const FUNCTIONS = Functions.all().filter((info) => info.hasFlags(FuncFlags.CANDLESTICK));
++
++/** How many patterns are looked for. */
++export const PATTERN_COUNT = FUNCTIONS.length;
++
++/** Sessions before every pattern can be told: the candles it spans and those their sizes are judged against. */
++export const PATTERN_NEEDS = Math.max(...FUNCTIONS.map((info) => info.newCall().lookback())) + 1;
++
++/** The patterns that occur from session `from` on, the rarest first. */
++export function patternsOf(dates: readonly string[], candles: Candles, from: number): Pattern[] {
++  const out = new Int32Array(dates.length);
++  return FUNCTIONS.flatMap((info) => {
++    const { begIdx, count } = info.newCall().setPriceInput(0, candles).setOutput(0, out).call();
++    const called = ((info.outputs[0]?.flags ?? 0) & OutputFlags.PATTERN_BULL_BEAR) !== 0;
++    const hits: Hit[] = [];
++    const confirmed: string[] = [];
++    for (let k = count - 1; k >= 0 && begIdx + k >= from; k--) {
++      const value = out[k] as number;
++      if (value === 0) continue;
++      const date = dates[begIdx + k] as string;
++      const level = Math.abs(value);
++      if (level > 100) {
++        confirmed.push(date);
++        continue;
++      }
++      hits.push({
++        date,
++        reading: !called ? "neutral" : value > 0 ? "bullish" : "bearish",
++        ...(level < 100 ? { weak: true as const } : {}),
++      });
++    }
++    if (!hits.length) return [];
++    return [{ function: info.name, label: info.hint, hits, ...(confirmed.length ? { confirmed } : {}) }];
++  }).sort((a, b) => a.hits.length - b.hits.length);
++}
+diff --git a/src/contracts/limits.ts b/src/contracts/limits.ts
+--- a/src/contracts/limits.ts
++++ b/src/contracts/limits.ts
+@@ -299,3 +299,6 @@ export const OPTIMIZER = {
+  * crossings of each kind and the last values its result lists (the rest is in its data).
+  */
+ export const INDICATORS = { perCall: 6, maxPeriod: 250, events: 10, tail: 10 } as const;
++
++/** The candlesticks tool: the sessions listed per pattern, newest first (the rest is in its data). */
++export const CANDLESTICKS = { dates: 5 } as const;
+diff --git a/src/tools/candlesticks.ts b/src/tools/candlesticks.ts
+new file mode 100644
+--- /dev/null
++++ b/src/tools/candlesticks.ts
+@@ -0,0 +1,141 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++/** Candlestick patterns of one instrument's daily bars, from a price_history result referenced whole. */
++import { z } from "zod";
++import { type Hit, PATTERN_COUNT, PATTERN_NEEDS, type Pattern, patternsOf } from "../compute/candlesticks.js";
++import { CANDLESTICKS } from "../contracts/limits.js";
++import { BARS } from "./price-history.js";
++import { referenceTo } from "./references.js";
++import { basisNotes, fromBars, labelOf } from "./series.js";
++import { defineTool, ToolRefusalError, wholeResult } from "./tool.js";
++import { isoDate, roomIn, shownOf } from "./tool-text.js";
++
++export function candlesticksTool() {
++  return defineTool({
++    name: "candlesticks",
++    description:
++      `Candlestick patterns of one instrument from a daily price_history result referenced whole (${referenceTo("e7")}): ` +
++      "those TA-Lib finds (engulfing, hammer, doji, morning star, three white soldiers and others), each with the sessions " +
++      "it completed on, how many of the sessions looked at that is, and TA-Lib's bullish or bearish reading. The " +
++      "candles alone are read, not the trend before them: set a pattern against the trend from `indicators`.",
++    kind: "compute",
++    parallelSafe: true,
++    input: z.object({
++      series: wholeResult("A price_history result of daily bars"),
++      from: isoDate.optional().describe("The first date to list patterns from; earlier bars are still read"),
++    }),
++    output: z.object({
++      symbol: z.string(),
++      /** The first session patterns are listed from, the last, and how many sessions that is. */
++      from: z.string(),
++      to: z.string(),
++      sessions: z.number().int(),
++      notes: z.array(z.string()),
++      /** How many patterns were looked for. */
++      looked_for: z.number().int(),
++      /** The patterns found, the rarest first. */
++      patterns: z.array(z.custom<Pattern>((v) => !!v && typeof v === "object" && "hits" in v)),
++    }),
++    label: ({ series }) => labelOf(series),
++    async run({ series, from }) {
++      const parsed = BARS.safeParse(series);
++      if (!parsed.success) {
++        const interval = (series as { interval?: unknown } | null)?.interval;
++        throw new ToolRefusalError(
++          interval === "1h" || interval === "15m"
++            ? "candlestick patterns are read from daily bars: ask price_history for daily bars"
++            : `candlesticks reads a price_history result of daily bars referenced whole (${referenceTo("e7")})`,
++        );
++      }
++      const bars = parsed.data;
++      if (bars.quoted_as === "rate") {
++        throw new ToolRefusalError(`${bars.symbol} is quoted as a rate, not a price: it has no candles`);
++      }
++      // Sessions without a close are left out with their date, as the other compute tools do.
++      const kept = bars.closes.flatMap((close, i) => (close === null ? [] : [i]));
++      const column = (values: readonly (number | null)[]) => kept.map((i) => values[i] ?? null);
++      const [open, high, low, close] = [bars.opens, bars.highs, bars.lows, bars.closes].map(column) as [
++        (number | null)[],
++        (number | null)[],
++        (number | null)[],
++        (number | null)[],
++      ];
++      const partial = kept.filter((_, k) => open[k] === null || high[k] === null || low[k] === null).length;
++      if (partial) {
++        throw new ToolRefusalError(
++          `candlesticks needs the open, high and low of every session; the source does not give them for ${partial} of ${kept.length}`,
++        );
++      }
++      if (kept.length < PATTERN_NEEDS) {
++        throw new ToolRefusalError(
++          `candlesticks needs ${PATTERN_NEEDS} sessions; ${bars.symbol} has ${kept.length}: ask price_history for a longer period`,
++        );
++      }
++      // A fund's net asset value, say: one price a day, which would read as a doji every session.
++      const onePrice = high.map((value, k) => value === low[k]);
++      if (onePrice.every(Boolean)) {
++        throw new ToolRefusalError(`${bars.symbol} has one price a session, so it has no candles`);
++      }
++      const dates = kept.map((i) => bars.dates[i] as string);
++      const to = dates.at(-1) as string;
++      if (from && from > to) throw new ToolRefusalError(`from ${from} is after the last session, ${to}`);
++      const asked = from ? dates.findIndex((date) => date >= from) : 0;
++      const start = Math.max(asked, PATTERN_NEEDS - 1);
++      const patterns = patternsOf(
++        dates,
++        { open, high, low, close } as { [Field in "open" | "high" | "low" | "close"]: number[] },
++        start,
++      );
++      const flat = onePrice.slice(start).filter(Boolean).length;
++      const prepared = fromBars(bars);
++      return {
++        payload: {
++          symbol: bars.symbol,
++          from: dates[start] as string,
++          to,
++          sessions: dates.length - start,
++          notes: [
++            ...(from && start > asked
++              ? [`listed from ${dates[start]}: the patterns need the ${PATTERN_NEEDS - 1} sessions before it`]
++              : []),
++            ...(flat ? [`sessions with a single price, which reads as a doji: ${flat}`] : []),
++            ...prepared.notes,
++            ...basisNotes([prepared]),
++          ],
++          looked_for: PATTERN_COUNT,
++          patterns,
++        },
++        provenance: { source: "computed", syncs: true, as_of: to },
++        summary: `${bars.symbol}: ${patterns.length} of ${PATTERN_COUNT} candlestick patterns over ${dates.length - start} sessions`,
++      };
++    },
++    render({ symbol, from, to, sessions, notes, looked_for, patterns }, { id, room }) {
++      const last = patterns.flatMap(({ label, hits, confirmed }) => [
++        ...(hits[0]?.date === to ? [`${label} ${inWords(hits[0])}`] : []),
++        ...(confirmed?.[0] === to ? [`${label} confirmed`] : []),
++      ]);
++      const head = [
++        `${symbol}: ${patterns.length} of TA-Lib's ${looked_for} candlestick patterns over ${sessions} sessions, ${from} to ${to}, the rarest first; a pattern that comes often says little`,
++        `- on the last session, ${to}: ${last.join(", ") || "none"}`,
++      ];
++      const rows = patterns.map(({ label, hits, confirmed }) => {
++        const listed = hits.slice(0, CANDLESTICKS.dates).map((hit) => `${hit.date} ${inWords(hit)}`);
++        const count = `${hits.length} of ${sessions} sessions${hits.length > listed.length ? `, the most recent ${listed.length}` : ""}`;
++        const last = confirmed ? `; last confirmed ${confirmed[0]}` : "";
++        return `- ${label}: ${count}${listed.length ? `: ${listed.join(", ")}` : ""}${last}`;
++      });
++      const tail = [
++        "- note: TA-Lib reads the candles alone; whether a reversal or continuation pattern follows the trend it needs is not checked",
++        ...notes.map((note) => `- note: ${note}`),
++      ];
++      return [
++        ...head,
++        ...shownOf(rows, roomIn(room, head, tail), id ? referenceTo(id, "patterns") : undefined),
++        ...tail,
++      ];
++    },
++  });
++}
++
++/** Such as "bullish", or "bearish (weak)". */
++const inWords = ({ reading, weak }: Hit) => (weak ? `${reading} (weak)` : reading);
+diff --git a/src/tools/catalog.ts b/src/tools/catalog.ts
+--- a/src/tools/catalog.ts
++++ b/src/tools/catalog.ts
+@@ -4,7 +4,8 @@
+ import type { Clock } from "../contracts/index.js";
+ import type { Capabilities, Capability } from "../data/capabilities.js";
+ import { calcTool } from "./calc.js";
++import { candlesticksTool } from "./candlesticks.js";
+ import { commitmentsOfTradersTool } from "./commitments-of-traders.js";
+ import { estimatesTool, ownershipTool, profileTool } from "./company.js";
+ import { corporateActionsTool } from "./corporate-actions.js";
+ import { correlationTool } from "./correlation.js";
+@@ -96,6 +97,7 @@ export function computeTools(): Tool[] {
+     portfolioRiskTool(),
+     optimizePortfolioTool(),
+     indicatorsTool(),
++    candlesticksTool(),
+     dcfTool(),
+   ];
+ }
+diff --git a/src/tools/index.ts b/src/tools/index.ts
+--- a/src/tools/index.ts
++++ b/src/tools/index.ts
+@@ -1,7 +1,8 @@
+ // Copyright 2026 Tauric Research
+ // SPDX-License-Identifier: Apache-2.0
+ export { calcTool } from "./calc.js";
++export { candlesticksTool } from "./candlesticks.js";
+ export { commitmentsOfTradersTool } from "./commitments-of-traders.js";
+ export { estimatesTool, ownershipTool, profileTool } from "./company.js";
+ export { corporateActionsTool } from "./corporate-actions.js";
+ export { correlationTool } from "./correlation.js";

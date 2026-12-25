@@ -1,0 +1,369 @@
+diff --git a/docs/usage.md b/docs/usage.md
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -64,6 +64,19 @@
+ | 2         | wrong usage, or no model set                                          |
+ | 3         | stopped at a limit (time, steps or tokens); the answer may be partial |
+ | 130       | stopped (Ctrl+C or a termination signal)                              |
++
++### News sources in JSON
++
++A recorded `news` search keeps its three-row preview. Its `tool.completed` event can also carry `articleSources`, one entry per article in page order. To list the sources from a saved `--json` stream, run
++
++```sh
++jq -c '.session as $session | .event | select(.type == "tool.completed") |
++  .evidence as $ref | .articleSources[]? | {session: $session, ref: $ref} + .' events.jsonl
++```
++
++For the fourth article in result `e4`, the evidence tool takes `{"id":"e4","path":"articles[3]"}`. The `articleId` is the provider's ID for the `article` tool. A citation such as `[e4]` still refers to the whole page; the event's `articleSourcesScope: "page-metadata-only"` explicitly marks the metadata. The list does not verify claims, retrieve article text, or identify which article supports a statement. Fetch and cite a separate article result or explicitly rely on the headline/metadata alone. Do not promote listing/retrieval timestamps to publication timestamps.
++
++Each entry includes the title, publisher, URL and the source's full timestamp (`publishedAt`). For Tauric, `timeKind` indicates publication (`published`), listing (`listed`) or availability from the source (`available`). Only `published` gives a publication time. Missing values are `null`. The list excludes article text and summaries. It is absent on older events and for local-only or oversized records.
+ 
+ ## Sessions
+ 
+diff --git a/tests/news-sources.test.ts b/tests/news-sources.test.ts
+new file mode 100644
+--- /dev/null
++++ b/tests/news-sources.test.ts
+@@ -0,0 +1,204 @@
++// Copyright 2026 Tauric Research
++// SPDX-License-Identifier: Apache-2.0
++import { expect, test } from "bun:test";
++import { type EventEnvelope, type ModelChunk, parseEnvelope } from "../src/contracts/index.js";
++import { EVIDENCE } from "../src/contracts/limits.js";
++import type { News } from "../src/data/capabilities.js";
++import { Engine } from "../src/engine/engine.js";
++import { runHeadless } from "../src/headless/run.js";
++import { calcTool } from "../src/tools/calc.js";
++import { EvidenceStore } from "../src/tools/evidence-store.js";
++import { newsTool } from "../src/tools/news.js";
++import { resolveReferences } from "../src/tools/references.js";
++import { ToolRegistry } from "../src/tools/registry.js";
++
++const articles = Array.from({ length: 8 }, (_, i) => ({
++  id: `art_${i + 1}`,
++  title: `Story ${i + 1}`,
++  publisher: `Outlet ${i + 1}`,
++  published_at: `${i < 4 ? 2026 : 2025}-10-${28 - i}T12:30:00Z`,
++  time_kind: i === 7 ? "listed" : "published",
++  url: `https://example.org/news/${i + 1}`,
++  annotations: { summary: "private summary", impact: "high" },
++}));
++
++/** Run scripted tool calls and a citation through the JSON writer, with no network or credentials. */
++async function search(
++  fetch: News["articles"],
++  calls: ModelChunk[] = [{ type: "tool-call", callId: "search", name: "news", args: {} }],
++  onCompleted?: (call: string) => void,
++) {
++  const evidence = new EvidenceStore(undefined, { records: [], next: 4 });
++  const news = newsTool({
++    articles: fetch,
++    async article() {
++      throw new Error("unexpected article lookup");
++    },
++  });
++  let asked = false;
++  const engine = new Engine({
++    evidence,
++    version: "test",
++    now: () => new Date("2026-12-01T00:00:00Z"),
++    registry: new ToolRegistry([news, calcTool()]),
++    main: { name: "main", system: "", tools: ["news", "calc"], caps: { steps: 2 } },
++    client: {
++      model: "offline",
++      async *stream(): AsyncIterable<ModelChunk> {
++        const usage = { inputTokens: 10, outputTokens: 10 };
++        if (!asked) {
++          asked = true;
++          yield* calls;
++          yield { type: "finish", reason: "tool-calls", usage };
++        } else {
++          yield { type: "text", text: "Reported [e4]." };
++          yield { type: "finish", reason: "stop", usage };
++        }
++      },
++    },
++  });
++  const lines: EventEnvelope[] = [];
++  const { code } = await runHeadless(engine, "News?", {
++    format: "jsonl",
++    out: {
++      write(text, done) {
++        const line: EventEnvelope = JSON.parse(text);
++        lines.push(line);
++        if (line.event.type === "tool.completed") onCompleted?.(line.event.call);
++        done?.();
++      },
++    },
++    err: { write: (_, done) => done?.() },
++  });
++  expect(code).toBe(0);
++  const envelope = lines.find(({ event }) => event.type === "tool.completed");
++  if (envelope?.event.type !== "tool.completed") throw new Error("missing news result");
++  expect(parseEnvelope(envelope)).toEqual({ ok: true, value: envelope });
++  return { evidence, event: envelope.event, lines };
++}
++
++const provider = { source: "Fixture", after: [], notes: [], syncs: true as const };
++
++test("all eight news articles resolve by evidence path behind the three-row preview", async () => {
++  const { event, evidence, lines } = await search(async () => ({
++    ...provider,
++    data: { articles, next_cursor: "private cursor" },
++  }));
++  expect(event.evidence).toBe("e4");
++  expect(event.articleSourcesScope).toBe("page-metadata-only");
++  expect(event.summary).toBe("8 articles (more exist)");
++  expect(event.preview?.rows).toEqual([
++    ["Oct 28", "Outlet 1", "Story 1"],
++    ["Oct 27", "Outlet 2", "Story 2"],
++    ["Oct 26", "Outlet 3", "Story 3"],
++  ]);
++  expect(event.preview?.more).toBe(5);
++  expect(JSON.stringify(lines)).not.toContain("private");
++  expect(lines.find(({ event }) => event.type === "turn.completed")?.event).toMatchObject({
++    answer: "Reported [e4].",
++    sources: [{ id: "e4", tool: "news", n: 1 }],
++  });
++  expect(event.articleSources).toEqual(
++    articles.map((article, i) => ({
++      path: `articles[${i}]`,
++      articleId: article.id,
++      url: article.url,
++      publishedAt: article.published_at,
++      timeKind: article.time_kind,
++      publisher: article.publisher,
++      title: article.title,
++    })),
++  );
++  const scope = evidence.scope("t2", "t2.main", 0, new AbortController().signal);
++  for (const { path, articleId } of event.articleSources ?? []) {
++    const row = resolveReferences({ ref: event.evidence, path }, scope, scope);
++    expect(row).toMatchObject({ ok: true, value: { id: articleId } });
++  }
++});
++
++test("missing article fields stay null", async () => {
++  const { event } = await search(async () => ({
++    ...provider,
++    data: { articles: [{ id: "art_unknown", title: null }] },
++  }));
++  expect(event.articleSources).toEqual([
++    {
++      path: "articles[0]",
++      articleId: "art_unknown",
++      url: null,
++      publishedAt: null,
++      timeKind: null,
++      publisher: null,
++      title: null,
++    },
++  ]);
++});
++
++test("a local-only result keeps the original completion shape", async () => {
++  const { event, evidence } = await search(async () => ({
++    source: "Local",
++    notes: [],
++    after: [],
++    data: { articles },
++  }));
++  expect(evidence.get("e4")?.local_only).toBe(true);
++  expect(event).not.toHaveProperty("articleSources");
++  expect(event).not.toHaveProperty("articleSourcesScope");
++  expect(event.preview?.more).toBe(5);
++});
++
++test("an empty page has no preview or article references", async () => {
++  const { event } = await search(async () => ({ ...provider, data: { articles: [] } }));
++  expect(event.articleSources).toEqual([]);
++  expect(event.preview).toBeUndefined();
++});
++
++test("a result too large for one session line stays out of the completion event", async () => {
++  const url = `https://example.org/${"新".repeat(Math.ceil(EVIDENCE.lineBytes / 3))}`;
++  const { event, evidence } = await search(async () => ({
++    ...provider,
++    data: { articles: [{ id: "art_large", title: "Large", url }] },
++  }));
++  expect(evidence.get("e4")?.bytes).toBeGreaterThan(EVIDENCE.lineBytes);
++  expect(evidence.get("e4")?.local_only).toBeUndefined();
++  expect("articleSources" in event).toBe(false);
++}, 15_000);
++
++test("out-of-order searches keep their own evidence paths and leave calc unchanged", async () => {
++  let release!: () => void;
++  const ready = new Promise<void>((resolve) => {
++    release = resolve;
++  });
++  const { evidence, lines } = await search(
++    async ({ query }) => {
++      if (query === "slow") await ready;
++      return {
++        ...provider,
++        data: { articles: [{ id: `art_${query}`, time_kind: "available", title: query ?? null }] },
++      };
++    },
++    [
++      { type: "tool-call", callId: "slow", name: "news", args: { query: "slow" } },
++      { type: "tool-call", callId: "fast", name: "news", args: { query: "fast" } },
++      { type: "tool-call", callId: "sum", name: "calc", args: { expression: "1+1" } },
++    ],
++    (call) => {
++      if (call === "fast") release();
++    },
++  );
++  const done = lines.map(({ event }) => event).filter((event) => event.type === "tool.completed");
++  expect(done.find((event) => event.call === "sum")?.articleSources).toBeUndefined();
++  expect(done.find((event) => event.call === "sum")?.articleSourcesScope).toBeUndefined();
++  expect(done.map((event) => event.call).sort()).toEqual(["fast", "slow", "sum"]);
++  const pages = done.filter((event) => event.call !== "sum");
++  expect(pages.map((page) => page.call)).toEqual(["fast", "slow"]);
++  const scope = evidence.scope("t2", "t2.main", 0, new AbortController().signal);
++  for (const page of pages) {
++    const id = `art_${page.call}`;
++    expect(page.articleSources).toMatchObject([
++      { articleId: id, path: "articles[0]", timeKind: "available" },
++    ]);
++    const row = resolveReferences({ ref: page.evidence, path: "articles[0]" }, scope, scope);
++    expect(row).toMatchObject({ ok: true, value: { id } });
++  }
++});
+diff --git a/src/agents/loop.ts b/src/agents/loop.ts
+--- a/src/agents/loop.ts
++++ b/src/agents/loop.ts
+@@ -588,6 +588,9 @@
+             ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
+             ...(outcome.asOf ? { asOf: outcome.asOf } : {}),
+             ...(outcome.preview ? { preview: outcome.preview } : {}),
++            ...(outcome.articleSources
++              ? { articleSources: outcome.articleSources, articleSourcesScope: "page-metadata-only" as const }
++              : {}),
+           },
+     );
+     if (outcome.ends && !outcome.failure) ends[index] = outcome.ends;
+diff --git a/src/contracts/events.ts b/src/contracts/events.ts
+--- a/src/contracts/events.ts
++++ b/src/contracts/events.ts
+@@ -51,6 +51,19 @@
+   replacesSummary: z.literal(true).optional(),
+ });
+ export type Preview = z.infer<typeof previewSchema>;
++
++/** One article on a news page. Its path is relative to the call's evidence id. */
++const articleSourceSchema = z.object({
++  path: z.string().regex(/^articles\[\d+\]$/),
++  articleId: z.string(),
++  url: z.string().nullable(),
++  publishedAt: z.string().nullable(),
++  /** Whether the source dated the article by publication, listing or retrieval. */
++  timeKind: z.string().nullable(),
++  publisher: z.string().nullable(),
++  title: z.string().nullable(),
++});
++export type ArticleSource = z.infer<typeof articleSourceSchema>;
+ 
+ /**
+  * How the user wants a question worked: `auto`, the main agent decides how deep to go and whom to ask;
+@@ -192,6 +205,10 @@
+     asOf: z.string().optional(),
+     /** What the result holds, a few rows of it for people, when it has any. */
+     preview: previewSchema.optional(),
++    /** The article metadata on a recorded news page, not evidence for a particular claim. */
++    articleSources: z.array(articleSourceSchema).optional(),
++    /** Even if a title has been read, content/claim verification requires its own article evidence. */
++    articleSourcesScope: z.literal("page-metadata-only").optional(),
+   }),
+   z.object({ type: z.literal("tool.failed"), call: id, error: errorInfo }),
+   // compaction: earlier turns summarized before the question, ended by exactly one of completed or failed
+diff --git a/src/contracts/index.ts b/src/contracts/index.ts
+--- a/src/contracts/index.ts
++++ b/src/contracts/index.ts
+@@ -5,6 +5,7 @@
+ export * from "./errors.js";
+ // The JSON Schema of the envelope (eventJsonSchema) is for the tests, not the public surface.
+ export {
++  type ArticleSource,
+   ASK_TOOL,
+   addUsage,
+   type Cap,
+diff --git a/src/tools/news.ts b/src/tools/news.ts
+--- a/src/tools/news.ts
++++ b/src/tools/news.ts
+@@ -94,6 +94,17 @@
+     output: OUT,
+     // Under its count: the newest articles, each its day, publisher and headline.
+     preview: [hint(OUT, { list: "articles", fields: ["published_at", "publisher", "title"] })],
++    articleSources({ articles }) {
++      return articles.map((article, i) => ({
++        path: `articles[${i}]`,
++        articleId: article.id,
++        url: article.url,
++        publishedAt: article.published_at,
++        timeKind: article.time_kind,
++        publisher: article.publisher,
++        title: article.title,
++      }));
++    },
+     async run(
+       { symbol, query, since, until, limit, cursor, topic, event_type, sentiment, impact },
+       { signal },
+diff --git a/src/tools/registry.ts b/src/tools/registry.ts
+--- a/src/tools/registry.ts
++++ b/src/tools/registry.ts
+@@ -6,7 +6,7 @@
+  */
+ 
+ import { z } from "zod";
+-import type { JsonValue, Preview, ToolCall, ToolSpec } from "../contracts/index.js";
++import type { ArticleSource, JsonValue, Preview, ToolCall, ToolSpec } from "../contracts/index.js";
+ import { errorText, message, printable } from "../contracts/index.js";
+ import { CALLS, EVIDENCE } from "../contracts/limits.js";
+ import { DataError } from "../data/errors.js";
+@@ -46,6 +46,7 @@
+   asOf?: string;
+   /** A few rows of what came back, for people (preview.ts). */
+   preview?: Preview;
++  articleSources?: ArticleSource[];
+ };
+ 
+ export class ToolRegistry {
+@@ -275,10 +276,16 @@
+       summary,
+       year: (context.clock?.() ?? new Date()).getUTCFullYear(),
+     });
++    // Events sync as single lines. Leave local-only and oversized results at their usual preview.
++    const articleSources =
++      record && !record.local_only && record.bytes <= EVIDENCE.lineBytes
++        ? tool.articleSources?.(payload)
++        : undefined;
+     return {
+       ...(writer.whole ? { output: text, chars: text.length, truncated: false } : bounded(text, budget)),
+       summary,
+       ...(preview ? { preview } : {}),
++      ...(articleSources ? { articleSources } : {}),
+       source: sourceOf({ source, after }),
+       ...(evidence ? { evidence } : {}),
+       ...(answer.provenance.as_of ? { asOf: answer.provenance.as_of } : {}),
+diff --git a/src/tools/tool.ts b/src/tools/tool.ts
+--- a/src/tools/tool.ts
++++ b/src/tools/tool.ts
+@@ -5,7 +5,7 @@
+  * model's arguments are checked against, and a function the engine runs in a context it sets.
+  */
+ import { z } from "zod";
+-import type { Clock } from "../contracts/index.js";
++import type { ArticleSource, Clock } from "../contracts/index.js";
+ import type { EvidenceScope } from "./evidence-store.js";
+ import type { PreviewSpec } from "./preview.js";
+ import { ID, NAME_CHARS, referenceTo } from "./references.js";
+@@ -84,6 +84,8 @@
+    * fits; without one, the first lines of the text the model reads.
+    */
+   preview?: readonly PreviewSpec[];
++  /** Article metadata for the completion event, taken from the checked result. */
++  articleSources?(payload: z.output<Output>): ArticleSource[];
+ };
+ 
+ export type ToolAnswer<Payload> = {

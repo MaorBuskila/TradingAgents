@@ -1,0 +1,200 @@
+diff --git a/src/agents/index.ts b/src/agents/index.ts
+--- a/src/agents/index.ts
++++ b/src/agents/index.ts
+@@ -5,5 +5,6 @@ export {
+   type AgentSpec,
+   type Caps,
+   cacheKeyOf,
++  type HITLDecision,
+   runAgent,
+ } from "./loop.js";
+diff --git a/src/agents/loop.ts b/src/agents/loop.ts
+--- a/src/agents/loop.ts
++++ b/src/agents/loop.ts
+@@ -87,8 +87,16 @@ type AgentDeps = {
+   clock?: Clock;
+   /** Sent with each of the run's requests, so the provider can serve the repeated prefix from its cache. */
+   cacheKey?: string;
++  /**
++   * Human-in-the-loop review: when set, a round that calls tools pauses before the calls run and waits
++   * for `review` to approve or reject them. Unset (the default), the run stays fully automatic.
++   */
++  review?: (calls: readonly { name: string; args: unknown }[]) => HITLDecision | Promise<HITLDecision>;
+ };
+ 
++/** What a person decided when a human-in-the-loop review paused the run. */
++export type HITLDecision = { action: "approve" } | { action: "reject"; reason?: string };
++
+ export type AgentOutcome = {
+   status: "completed" | "capped" | "cancelled" | "failed";
+   /** The final step's text. */
+@@ -342,6 +350,33 @@ export async function runAgent(
+         role: "assistant",
+         parts: result.parts,
+       });
++      // Human-in-the-loop: before the calls run, the person reviews them; a rejection turns each call
++      // into a refusal the model reads, so the run continues with the person's decision on record.
++      let rejected: string | undefined;
++      if (deps.review) {
++        const calls = result.calls.map((call) => ({ name: call.name, args: call.args }));
++        deps.emit({ type: "hitl.review", step, calls: calls.map(({ name }) => ({ name })) });
++        deps.emit({
++          type: "notice",
++          level: "info",
++          code: NOTICE.hitlPending,
++          text: message("run.hitlPending"),
++        });
++        const decision = await deps.review(calls);
++        if (decision.action === "reject") {
++          rejected = decision.reason ?? "the reviewer rejected these calls";
++          deps.emit({
++            type: "notice",
++            level: "warn",
++            code: NOTICE.hitlPending,
++            text: message("run.hitlRejected", { count: calls.length }),
++          });
++        }
++      }
++      if (rejected !== undefined) {
++        messages.push({ role: "tool", results: refusalResults(result.calls, rejected) });
++        continue;
++      }
+       const { results, ends } = await runCalls(result.calls, new Set(spec.tools), work, deps, step, final);
+       messages.push({ role: "tool", results });
+       if (deps.signal.aborted) return end("cancelled", "");
+@@ -626,3 +661,13 @@ function mergeReplay(earlier: Replay | undefined, later: Replay): Replay {
+   for (const [provider, data] of Object.entries(later)) merged[provider] = { ...merged[provider], ...data };
+   return merged;
+ }
++
++/** The result of each call a person rejected: recorded as an error the model reads, nothing run. */
++function refusalResults(calls: readonly ToolCall[], reason: string): ToolOutcome[] {
++  return calls.map((call) => ({
++    callId: call.callId,
++    name: call.name,
++    output: `Not run: ${reason}. Do not retry this call; continue without it.`,
++    isError: true,
++  }));
++}
+diff --git a/src/contracts/events.ts b/src/contracts/events.ts
+--- a/src/contracts/events.ts
++++ b/src/contracts/events.ts
+@@ -33,6 +33,7 @@ export const NOTICE = {
+   answerEmpty: "answer_empty",
+   capabilityUnavailable: "capability_unavailable",
+   contextElided: "context_elided",
++  hitlPending: "hitl_pending",
+   memoryFailed: "memory_failed",
+   modelRetry: "model_retry",
+ } as const;
+@@ -194,10 +195,16 @@ const eventSchemas = [
+     preview: previewSchema.optional(),
+     /** The article metadata on a recorded news page, not evidence for a particular claim. */
+     articleSources: z.array(articleSourceSchema).optional(),
+     /** Even if a title has been read, content/claim verification requires its own article evidence. */
+     articleSourcesScope: z.literal("page-metadata-only").optional(),
+   }),
+   z.object({ type: z.literal("tool.failed"), call: id, error: errorInfo }),
++  // human-in-the-loop: a review gate pauses the run before the calls it names are executed
++  z.object({
++    type: z.literal("hitl.review"),
++    step: z.number().int().nonnegative(),
++    calls: z.array(z.object({ name: z.string() })),
++  }),
+   // compaction: earlier turns summarized before the question, ended by exactly one of completed or failed
+   // (a cancelled turn ends it with turn.cancelled)
+   z.object({ type: z.literal("compaction.started"), turns: z.number().int().positive() }),
+diff --git a/src/contracts/messages.ts b/src/contracts/messages.ts
+--- a/src/contracts/messages.ts
++++ b/src/contracts/messages.ts
+@@ -216,6 +216,10 @@ event odds from Polymarket; the rest is not available.
+   "app.runPlan": () => "Carry out the plan.",
+   "app.resumeHint": ({ app, id }: { app: string; id: string }) =>
+     `Resume this session: ${app} --resume ${id}`,
++  "app.hitlAsk": ({ calls }: { calls: string }) => `Run these tool calls? ${calls}`,
++  "app.hitlRun": () => "Run them",
++  "app.hitlReject": () => "Reject",
++  "app.hitlRejectNote": () => "the model is told and continues without them",
+   "app.unknownCommand": ({ name }: { name: string }) => `/${name} is not a command; /help lists them`,
+   "app.afterThisAnswer": ({ name }: { name: string }) => `/${name} can run after this answer`,
+   "app.noCommand": () => "no command matches",
+@@ -455,6 +459,9 @@ event odds from Polymarket; the rest is not available.
+   "run.answerCut": () => "The answer was cut at the model's output limit.",
+   "run.retrying": ({ reason }: { reason: string }) => `The model did not answer (${reason}); trying again.`,
+   "run.cancelled": () => "Cancelled.",
++  "run.hitlPending": () => "Waiting for reviewer approval before running the next tool calls.",
++  "run.hitlRejected": ({ count }: { count: number }) =>
++    count === 1 ? "Reviewer rejected 1 tool call." : `Reviewer rejected ${count} tool calls.`,
+   "run.memoryHeld": ({ name }: { name: string }) => `${name} is held by another process`,
+   "model.streamUnfinished": () => "the stream ended without a finish",
+   "signin.yourAccount": () => "your ChatGPT account",
+diff --git a/src/engine/engine.ts b/src/engine/engine.ts
+--- a/src/engine/engine.ts
++++ b/src/engine/engine.ts
+@@ -10,7 +10,13 @@
+ import { v7 } from "uuid";
+ import type { AgentFile } from "../agents/agent-file.js";
+ import { requestChars } from "../agents/budget.js";
+-import { type AgentOutcome, type AgentSpec, cacheKeyOf, runAgent } from "../agents/index.js";
++import {
++  type AgentOutcome,
++  type AgentSpec,
++  cacheKeyOf,
++  type HITLDecision,
++  runAgent,
++} from "../agents/index.js";
+ import { ASKING, modeGuidance, NO_ONE_TO_ASK } from "../agents/prompts.js";
+ import {
+   APP_NAME,
+@@ -68,6 +74,11 @@ export type EngineOptions = {
+   evidence?: EvidenceStore;
+   /** Whether a person is there to answer the main agent's questions (the terminal UI); not unless set. */
+   asks?: boolean;
++  /**
++   * Human-in-the-loop review: when set, each round of tool calls pauses and this decides whether to
++   * approve or reject it. Unset (the default), the run stays fully automatic.
++   */
++  hitl?: (calls: readonly { name: string; args: unknown }[]) => HITLDecision | Promise<HITLDecision>;
+ };
+ 
+ /** What a resumed session continues from: its conversation and its counters. */
+@@ -385,6 +396,7 @@ export class Engine {
+                 evidence: (step, signal) => this.evidence.scope(turn, run, step, signal),
+                 clock: this.options.now ?? (() => new Date()),
+                 cacheKey: cacheKeyOf(this.session),
++                ...(this.options.hitl ? { review: this.options.hitl } : {}),
+               },
+               this.history,
+             );
+diff --git a/src/engine/factory.ts b/src/engine/factory.ts
+--- a/src/engine/factory.ts
++++ b/src/engine/factory.ts
+@@ -6,7 +6,7 @@
+  */
+ 
+ import { BUILT_IN, builtinCatalog, type Catalog, matchTools, withSkills } from "../agents/catalog.js";
+-import type { AgentSpec } from "../agents/index.js";
++import type { AgentSpec, HITLDecision } from "../agents/index.js";
+ import { mainPrompt } from "../agents/prompts.js";
+ 
+ import {
+@@ -69,6 +69,11 @@ type EngineSettings = {
+   catalog?: Catalog;
+   /** Whether a person is there to answer the main agent's questions (the terminal UI). */
+   asks?: boolean;
++  /**
++   * Human-in-the-loop review: when set, each round of tool calls pauses and this decides whether to
++   * approve or reject it. Unset (the default), the run stays fully automatic.
++   */
++  hitl?: (calls: readonly { name: string; args: unknown }[]) => HITLDecision | Promise<HITLDecision>;
+ };
+ 
+ /**
+@@ -242,6 +247,7 @@ export function createEngine(settings: EngineSettings): Engine {
+     now: clock,
+     summarySampling: { ...sampling.plain, thinking: false },
+     ...(settings.asks ? { asks: true } : {}),
++    ...(settings.hitl ? { hitl: settings.hitl } : {}),
+     ...(settings.dataDir
+       ? {
+           memory: new Memory(settings.dataDir, {
