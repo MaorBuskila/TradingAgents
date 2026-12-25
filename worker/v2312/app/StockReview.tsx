@@ -1,27 +1,10 @@
 'use client'
 import {useEffect,useState} from 'react'
 
-type Report={id:string,label:string,body:string}
-type Review={
-  symbol:string,day:string,gate:'Wait',trading_approved:false,
-  analysis:{rating?:string,symbol:string,observedAt:string,supported:number,summary:string,counter:string,trigger:string,note:string,
-    links:{label:string,url:string}[],reports:Report[]}
-}
+import {groups,latestUrl,resolveReview,reviewUrl,type Review} from './reviewSelection'
 const local=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'short',hourCycle:'h23'})
 const short=(s:string)=>s.split('-').reverse().join('.')
-const groups=[
-  {label:'מחקר',ids:['market','social','news','fundamentals']},
-  {label:'דיון והמלצה',ids:['bull','bear','research_manager','trader']},
-  {label:'הערכת סיכון והכרעה',ids:['aggressive','conservative','neutral','portfolio_manager']}
-]
-function checked(value:unknown,s:string):value is Review {
-  const r=value as Review|null
-  const a=r?.analysis
-  return !!r&&r.symbol===s&&r.gate==='Wait'&&r.trading_approved===false&&/^\d{4}-\d\d-\d\d$/.test(r.day)&&
-    !!a&&a.symbol===s&&Number.isFinite(Date.parse(a.observedAt))&&Array.isArray(a.reports)&&a.reports.length===12&&
-    groups.flatMap(g=>g.ids).every(id=>a.reports.filter(x=>x.id===id&&typeof x.body==='string').length===1)&&Array.isArray(a.links)
-}
-export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?:string}){
+export default function StockReview({symbol,marketDay,archiveDay=null}:{symbol:string,marketDay?:string,archiveDay?:string|null}){
   const [state,setState]=useState<{kind:'loading'|'empty'|'error'}|{kind:'ready',review:Review}>({kind:'loading'})
   const [retry,setRetry]=useState(0)
   const [all,setAll]=useState(false)
@@ -30,17 +13,24 @@ export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?
     const ctrl=new AbortController()
     const timer=window.setTimeout(()=>ctrl.abort(),30000)
     setState({kind:'loading'})
-    fetch('/api/morning14?symbol='+encodeURIComponent(symbol),{cache:'no-store',signal:ctrl.signal}).then(async res=>{
+    async function load(){
+      const res=await fetch(reviewUrl(symbol,archiveDay),{cache:'no-store',signal:ctrl.signal})
+      if(res.status===404&&archiveDay!==null){
+        if(active)setState({kind:'empty'})
+        return
+      }
       if(!res.ok)throw Error()
-      const data=await res.json() as {symbol?:unknown,review?:unknown}
-      if(data.symbol!==symbol || (data.review!==null&&!checked(data.review,symbol)))throw Error()
-      if(active)setState(data.review===null?{kind:'empty'}:{kind:'ready',review:data.review})
-    }).catch(()=>{if(active)setState({kind:'error'})}).finally(()=>clearTimeout(timer))
+      const review=resolveReview(await res.json(),symbol,archiveDay)
+      if(active)setState(review===null?{kind:'empty'}:{kind:'ready',review})
+    }
+    load().catch(()=>{if(active)setState({kind:'error'})}).finally(()=>clearTimeout(timer))
     return ()=>{active=false;ctrl.abort();clearTimeout(timer)}
-  },[symbol,retry])
+  },[symbol,archiveDay,retry])
+  const archiveLink=archiveDay!==null&&<p className="sr-note">דוח מהארכיון · <bdi>{short(archiveDay)}</bdi> · <a href={latestUrl(symbol)}>מעבר לדוח האחרון של <bdi>{symbol}</bdi></a></p>
   if(state.kind!=='ready')return <section className="sr-card" aria-label={'דוח הסוכנים · '+symbol}>
     <h4>דוח הסוכנים · <bdi>{symbol}</bdi></h4>
-    <p role="status">{state.kind==='loading'?'טוען את הדוח…':state.kind==='empty'?'טרם הופק דוח סוכנים למניה זו. עדיין אין החלטת מנהל.':'לא ניתן לטעון את הדוח כרגע.'}</p>
+    {archiveLink}
+    <p role="status">{state.kind==='loading'?'טוען את הדוח…':state.kind==='empty'?(archiveDay!==null?'אין דוח למניה זו בתאריך הנבחר.':'טרם הופק דוח סוכנים למניה זו. עדיין אין החלטת מנהל.'):'לא ניתן לטעון את הדוח כרגע.'}</p>
     {state.kind==='error'&&<button type="button" className="ta-save" onClick={()=>setRetry(v=>v+1)}>ניסיון נוסף</button>}
   </section>
   const r=state.review
@@ -51,6 +41,7 @@ export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?
       <h4 id="sr-decision">החלטת מנהל התיק · <bdi>{symbol}</bdi></h4>
       <strong className="sr-wait">{a.rating?`${a.rating} · סימולציה בלבד · Wait`:"המתנה · Wait"}</strong>
     </div>
+    {archiveLink}
     <div className="sr-meta">
       <span>מחירי סגירת <bdi>{short(r.day)}</bdi></span>
       <span>תמונת מידע מ־<bdi>{local.format(Date.parse(a.observedAt))}</bdi> שעון ישראל</span>

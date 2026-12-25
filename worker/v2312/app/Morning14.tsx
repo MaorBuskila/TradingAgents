@@ -108,11 +108,11 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
     const controller=new AbortController()
     const timeout=window.setTimeout(()=>controller.abort(),30000)
     const archive=new URLSearchParams(window.location.search).get('brief')
-    fetch('/api/morning14'+(archive?'?day='+encodeURIComponent(archive):''),{cache:'no-store',signal:controller.signal})
+    fetch('/api/morning14'+(archive!==null?'?day='+encodeURIComponent(archive):''),{cache:'no-store',signal:controller.signal})
       .then(async r=>{
         if(!r.ok)throw Error()
         const data:Brief=await r.json()
-        if(!checked(data))throw Error()
+        if(!checked(data)||(archive!==null&&(!data.archived||data.day!==archive)))throw Error()
         if(active)setBrief(data)
       }).catch(()=>{if(active)setFailed(true)}).finally(()=>window.clearTimeout(timeout))
     return ()=>{active=false;controller.abort();window.clearTimeout(timeout)}

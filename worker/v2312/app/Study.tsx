@@ -81,6 +81,8 @@ function Chart({bars,symbol}:{bars:Omit<Bar,"volume">[],symbol:string}){
 }
 
 export default function Study(){
+ // undefined until hydration so a deep link never starts a latest-report request.
+ const [archiveDay,setArchiveDay]=useState<string|null>()
  const [symbol,setSymbol]=useState('NVDA')
  const [data,setData]=useState<StudyData|null>(null)
  const [tick,setTick]=useState(0)
@@ -99,7 +101,9 @@ export default function Study(){
    }
  }
  useEffect(()=>{
-   const s=new URLSearchParams(window.location.search).get('symbol')
+   const query=new URLSearchParams(window.location.search)
+   setArchiveDay(query.get('brief'))
+   const s=query.get('symbol')
    if(s&&SYMBOLS.includes(s))pick(s)
  },[])
 
@@ -144,7 +148,7 @@ export default function Study(){
        </div>
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
-     <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
+     {archiveDay!==undefined&&<StockReview key={symbol+':'+tick} symbol={symbol} archiveDay={archiveDay} marketDay={ready?last?.day:undefined}/>}
      <Performance20 key={tick} symbol={symbol}/>
      {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
        <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
