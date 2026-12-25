@@ -18,6 +18,7 @@ const roleTool = 'get_v2312_role_input'
 const readOnly = { readOnlyHint:true, openWorldHint:false }
 const ticker = {type:'string',enum:SYMBOLS}
 const role = {type:'string',enum:ROLES}
+const priceId={type:'string',pattern:'^[0-9a-f]{64}$',description:'Pass price.priceId from the corresponding agent inputs for all 12 roles. Restart on price_snapshot_changed.'}
 const prior = {type:'object',description:'Previous role outputs keyed by role ID for this symbol and day. Never send credentials.',
   properties:Object.fromEntries(ROLES.map(key=>[key,{anyOf:[{type:'string'},{type:'object'}]}])),
   additionalProperties:false}
@@ -33,13 +34,13 @@ const tools = [
   { name:inputsTool, description:'Get historical technical evidence, latest bar, nine indicators and the ordered 12-role research plan from stored bars for one symbol. No provider requests or orders.',
     inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:readOnly },
   { name:roleTool, description:'Prepare input for a single Maor research role. Get the ordered graph from get_v2312_agent_inputs first, then pass prior reports for all preceding roles of this symbol and session. Returns research material only.',
-    inputSchema:{...schema,properties:{symbol:ticker,role,prior},required:['symbol','role']},annotations:readOnly },
+    inputSchema:{...schema,properties:{symbol:ticker,role,prior,priceId},required:['symbol','role','priceId']},annotations:readOnly },
   {name:panel13,description:'Read last stored research coverage on 50 stocks. Research snapshots only. No provider requests.',
     inputSchema:schema,annotations:readOnly},
   {name:agent13,description:'Get current Maor evidence for a single stock. Separate news and filings from historical bars, external estimates from verified sentiment, and timestamps from the current decision.',
     inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:readOnly},
   {name:single13,description:'Read role-specific v23.13 research. Use prior outputs for this ticker from the same research run only. No orders.',
-    inputSchema:{...schema,properties:{symbol:ticker,role,prior},required:['symbol','role']},annotations:readOnly},
+    inputSchema:{...schema,properties:{symbol:ticker,role,prior,priceId},required:['symbol','role','priceId']},annotations:readOnly},
   {name:run13,description:'On-demand, collect free research for one fixed stock in private Dev only. Separate from price study. Does not schedule further work, trade, or accept dates.',
     inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
 ]
@@ -53,7 +54,7 @@ const output = (id,data) => ok(id,{
 })
 
 const safeErrors = new Set(['upstream_reports_required','missing_credentials','history_unavailable',
-  'insufficient_history','short_history','invalid_symbol','invalid_role','invalid_request','storage_unavailable',
+  'price_review_required','price_snapshot_changed','insufficient_history','short_history','invalid_symbol','invalid_role','invalid_request','storage_unavailable',
   'calendar_unavailable','access_denied','missing_symbols','too_early','invalid_response',
   'invalid_pagination','duplicate_bar','transport_unavailable','rate_limited','http_error',
   'provider_error','timeout','window_expired','diagnostic_unavailable'])
@@ -68,7 +69,8 @@ function validArguments(name, args={}) {
   if (!SYMBOLS.includes(args.symbol)) return false
   if ([inputsTool,agent13,run13].includes(name)) return Object.keys(args).length===1
   if (![roleTool,single13].includes(name) || !ROLES.includes(args.role) ||
-      Object.keys(args).some(k=>!['symbol','role','prior'].includes(k))) return false
+      Object.keys(args).some(k=>!['symbol','role','prior','priceId'].includes(k))) return false
+  if(typeof args.priceId!=='string'||!/^[0-9a-f]{64}$/.test(args.priceId))return false
   return args.prior===undefined || (record(args.prior) &&
     Object.entries(args.prior).every(([key,v])=>ROLES.includes(key) &&
       (typeof v==='string' || (record(v) && Object.values(v).every(x=>
@@ -117,13 +119,13 @@ export async function handleMcp(request,env) {
       !validArguments(params.name,params.arguments)) {
     return fault(id,-32602,'Expected a listed tool and its declared arguments')
   }
-  const {symbol,role,prior} = params.arguments ?? {}
+  const {symbol,role,prior,priceId} = params.arguments ?? {}
   const run = params.name === check
   try {
     // A scheduled call never forwards the RPC body to the clock or transport.
     if (params.name===panel13) return output(id,await coverage(env))
     if (params.name===agent13) return output(id,await bundle13(env,symbol))
-    if (params.name===single13) return output(id,await role13(env,symbol,role,prior))
+    if (params.name===single13) return output(id,await role13(env,symbol,role,prior,priceId))
     if (params.name===run13) return output(id,await sample(env,symbol))
     if (params.name===statusTool) return output(id,await progress(env))
     if (params.name===collectTool) {
@@ -134,7 +136,7 @@ export async function handleMcp(request,env) {
       return output(id,reason ? {...data,error:errorCode(reason)} : data)
     }
     if (params.name===inputsTool) return output(id,await inputs(env,symbol))
-    if (params.name===roleTool) return output(id,await roleInput(env,symbol,role,prior))
+    if (params.name===roleTool) return output(id,await roleInput(env,symbol,role,prior,priceId))
     const data = await panel(env,run)
     const error = data.error || ((!data.keyReady || !data.secretReady) ? 'missing_credentials'
       : run ? (data.last ? data.last.reason : 'no_result') : null)

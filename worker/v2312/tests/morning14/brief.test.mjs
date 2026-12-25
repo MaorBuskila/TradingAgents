@@ -52,3 +52,28 @@ test('unknown archive and changed report fail closed',async()=>{
  assert.equal(await brief(readonly([]),'2026-12-29'),null)
  await assert.rejects(()=>saveReviewed(readonly([]),new TextEncoder().encode('{}')),/unreviewed_input/)
 })
+
+import {inputs,windowBars} from '../../lib/alpaca/suite.mjs'
+test('brief, chart and agents use the same correction and reject stale prices',async()=>{
+ const db=readonly(samples([trial('18:35',100),trial('18:40',100.01)]))
+ const packet=await inputs({DB:db},'NVDA',early)
+ assert.equal(packet.latest.close,100.01)
+ assert.equal(packet.latest.close,(await current(db,early)).rows[0].close)
+ assert.deepEqual(packet.latest,(await windowBars({DB:db},'NVDA',early)).at(-1))
+ assert.equal(packet.price.quality.revisions.length,1)
+ assert.equal(packet.waitReasons.includes('price_unverified'),false)
+ assert.equal(packet.price.quality.independentConfirmation,false)
+ await assert.rejects(inputs({DB:db},'NVDA',clock('2026-12-28T22:00')),/price_review_required/)
+})
+test('material corrections block all readers until a stable reread',async()=>{
+ for(const patch of [{close:100.55},{volume:111}]){
+   const list=[trial('18:35',100),trial('18:40',100)]
+   Object.assign(list[1].bars.NVDA,patch)
+   const db=readonly(samples(list))
+   assert.deepEqual((await current(db,early)).review,['NVDA'])
+   await assert.rejects(inputs({DB:db},'NVDA',early),/price_review_required/)
+   assert.deepEqual(await windowBars({DB:db},'NVDA',early),[])
+   list.push({...trial('18:43',100),bars:list[1].bars})
+   assert.equal((await current(readonly(samples(list)),early)).covered,1)
+ }
+})

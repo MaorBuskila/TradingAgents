@@ -1,7 +1,8 @@
+import {snapshot} from './snapshot.mjs'
 // Site-only operations. Both UI and agent calls read the same verified candle series.
 import { SYMBOLS } from './adapter.mjs'
 import { historyStatus, readHistory } from './history.mjs'
-import { tick, stability, recent } from './daily.mjs'
+import { tick, stability } from './daily.mjs'
 import { ROLES, agentBundle, roleRequest, roleAudit } from './agents.mjs'
 
 export async function progress(env) {
@@ -13,27 +14,34 @@ export async function collect(env) {
   const study = await stability(env)
   return {...result,study}
 }
-export async function windowBars(env,symbol) {
-  if (!SYMBOLS.includes(symbol)) throw Error('invalid_symbol')
-  const [base,fresh]=await Promise.all([readHistory(env,symbol),recent(env,symbol)])
-  const merged = new Map([...base,...fresh].map(row=>[row.day,row]))
-  return [...merged.values()].sort((a,b)=>a.day.localeCompare(b.day)).slice(-500)
+async function view(env,symbol,now){
+  const {bySymbol,checks}=await snapshot(env.DB,now,symbol)
+  const bars=bySymbol[symbol]??[], quality=checks[symbol]
+  if(bars.length!==500||quality?.status!=='ok')return {bars:[],packet:null,quality}
+  const packet=agentBundle(symbol,bars)
+  const bytes=new TextEncoder().encode(JSON.stringify([symbol,'sip','raw',bars]))
+  const priceId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+  packet.price={priceId,source:packet.source,basis:packet.basis,latest:packet.latest,quality}
+  packet.waitReasons=packet.waitReasons.filter(k=>k!=='price_unverified')
+  return {bars,packet,quality}
 }
-export async function inputs(env,symbol) {
-  const bars=await windowBars(env,symbol)
-  if(bars.length<500) throw Error('insufficient_history')
-  return agentBundle(symbol,bars)
+export async function windowBars(env,symbol,now=Date.now()){
+  return (await view(env,symbol,now)).bars
 }
-export async function roleInput(env,symbol,role,prior={}) {
+export async function inputs(env,symbol,now=Date.now()){
+  const {packet,quality}=await view(env,symbol,now)
+  if(!packet)throw Error(quality?'price_review_required':'insufficient_history')
+  return packet
+}
+export async function roleInput(env,symbol,role,prior={},priceId) {
   if (!ROLES.includes(role) || !prior || typeof prior!=='object' || Array.isArray(prior) ||
     Object.keys(prior).some(k=>!ROLES.includes(k))) throw Error('invalid_request')
-  return roleRequest(await inputs(env,symbol),role,prior)
+  return roleRequest(await inputs(env,symbol),role,prior,priceId)
 }
 export async function dashboard(env,symbol) {
-  const [bars,totals,report] = await Promise.all([windowBars(env,symbol),progress(env),
+  const [{bars,packet,quality},totals,report] = await Promise.all([view(env,symbol,Date.now()),progress(env),
     env.DB.prepare('SELECT symbol,day,completed,conclusion FROM ta_audits WHERE symbol=? ORDER BY day DESC LIMIT 1').bind(symbol).first()])
-  const packet = bars.length===500 ? agentBundle(symbol,bars) : null
-  return {symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
+  return {quality,symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
 }
 
 // The first private smoke run is immutable. No machine-generated role output

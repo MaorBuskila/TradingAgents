@@ -187,7 +187,7 @@ export async function fetchDaily(env, symbols, fromDay, toDay, options = {}) {
   return {series,requests,error:null}
 }
 
-function decode(json) {
+export function decode(json) {
   const list = JSON.parse(json)
   requireValid(Array.isArray(list) && list.length <= N)
   return list.map((r,i) => {

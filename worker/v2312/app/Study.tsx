@@ -12,6 +12,7 @@ type StudyData={
   symbols:string[]
   history:{counts:Record<string,number>,complete:number,total:number,first:string|null,last:string|null}
   study:{days:Session[],observed:number,onTime:number,total:number,target:number,metTarget:boolean|null}
+  quality?:{issues:{day:string,reason:string}[],revisions:unknown[],warnings:{day:string}[]}
   packet:{symbol:string,day:string,barCount:number,indicators:Record<string,number|null>,roles:{id:string}[],gate:string}|null
   audit?:{symbol:string,day:string,completed:number,conclusion:string}|null
   review?:{outputs:Record<string,string|Record<string,string>>,supported:number}|null
@@ -144,7 +145,7 @@ export default function Study(){
    <Morning14 key={tick} onPick={s=>pick(s)}/>
    <section className="st" aria-busy={state==='loading'}>
    <div className="st-line">
-    <div><bdi className="st-brand">ALPACA　/　v23.12</bdi><h2>כיסוי נתוני השוק</h2></div>
+    <div><bdi className="st-brand">ALPACA SIP　/　v23.16</bdi><h2>כיסוי נתוני השוק</h2></div>
     <button className="ta-save" disabled={state==='loading'} onClick={()=>setTick(v=>v+1)}>רענון</button>
    </div>
    {data&&<div className="st-metrics">
@@ -162,7 +163,10 @@ export default function Study(){
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
      <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
-     {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>
+     {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
+       <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='material_revision'?'שינוי מהותי בין קריאות':i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
+       :'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>
+       {data.quality?.warnings.some(w=>w.day===last?.day)&&<p>מחזור חריג ביחס ל־20 ימי המסחר הקודמים. כדאי לבדוק את נתוני המחזור.</p>}
        <Chart key={symbol} bars={data.bars} symbol={symbol}/>
        {last&&a&&<div className="st-factors">
         <span>בסגירת <bdi>{day(last.day)}</bdi></span>

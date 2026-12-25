@@ -27,6 +27,6 @@ export async function bundle13(env,symbol){
   const [base,report]=await Promise.all([inputs(env,symbol),profile(env,symbol)])
   return connect(base,report)
 }
-export async function role13(env,symbol,role,prior={}){
-  return roleRequest(await bundle13(env,symbol),role,prior)
+export async function role13(env,symbol,role,prior={},priceId){
+  return roleRequest(await bundle13(env,symbol),role,prior,priceId)
 }

@@ -53,7 +53,7 @@ test('stateless discovery of the two original tools and eight restricted researc
   assert.equal(tabs[1].annotations.readOnlyHint,false)
   assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false])
   assert.deepEqual(tabs[4].inputSchema.properties.symbol.enum,SYMBOLS)
-  assert.deepEqual(tabs[5].inputSchema.required,['symbol','role'])
+  assert.deepEqual(tabs[5].inputSchema.required,['symbol','role','priceId'])
   assert.equal(tabs[5].inputSchema.properties.role.enum.length,12)
 })
 test('unauthenticated calls have no output or database access',async()=>{
@@ -132,7 +132,7 @@ function studyEnv(t){
     bars.unshift({day:day.toISOString().slice(0,10),open:10,high:14,low:8,close:11,volume:500})
   }
   db.prepare('INSERT INTO ta_history VALUES(?,?,?)').run('NVDA',JSON.stringify(bars),'2026-12-24T11:00:00.000Z')
-  return {...withKeys,DB:{prepare(sql){
+  return {...withKeys,DB:{batch:stmts=>Promise.all(stmts.map(s=>s.all())),prepare(sql){
     const stmt=db.prepare(sql)
     const bind=(...args)=>({
       async first(){return stmt.get(...args)},
@@ -158,6 +158,7 @@ test('no dates, clocks, transport injection, unknown symbols or role names via t
 })
 test('stored history provides the 12-role evidence graph without calling Alpaca',async t=>{
   const env=studyEnv(t)
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-24T16:00Z'))
   t.mock.method(globalThis,'fetch',()=>assert.fail('unexpected HTTP'))
   const summary=unpack(await send(env,call(progress)))
   assert.equal(summary.history.complete,1)
@@ -166,18 +167,22 @@ test('stored history provides the 12-role evidence graph without calling Alpaca'
   assert.equal(packet.barCount,500)
   assert.equal(packet.roles.length,12)
   assert.equal(packet.gate,'Wait')
-  const request=unpack(await send(env,call(role,{symbol:'NVDA',role:'market'})))
+  const request=unpack(await send(env,call(role,{priceId:packet.price.priceId,symbol:'NVDA',role:'market'})))
+  assert.equal(request.price.priceId,packet.price.priceId)
+  assert.equal(unpack(await send(env,call(role,{symbol:'NVDA',role:'market',priceId:'0'.repeat(64)})),true).error,'price_snapshot_changed')
   assert.equal(request.id,'market')
   assert.equal(request.evidence.length,10)
   assert.equal(request.trading_approved,false)
   const prior={market:'Market report [E1]',social:'Unknown',news:'Unavailable',fundamentals:'Unavailable'}
-  const bull=unpack(await send(env,call(role,{symbol:'NVDA',role:'bull',prior})))
+  const bull=unpack(await send(env,call(role,{priceId:packet.price.priceId,symbol:'NVDA',role:'bull',prior})))
   assert.deepEqual(bull.evidence.map(row=>row.ref),['E1'])
   assert.equal(bull.gate,'Wait')
 })
 test('invalid dependencies or missing history return controlled errors',async t=>{
   const env=studyEnv(t)
-  assert.equal(unpack(await send(env,call(role,{symbol:'NVDA',role:'bull'})),true).error,'upstream_reports_required')
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-24T16:00Z'))
+  const packet=unpack(await send(env,call(inputs,{symbol:'NVDA'})))
+  assert.equal(unpack(await send(env,call(role,{priceId:packet.price.priceId,symbol:'NVDA',role:'bull'})),true).error,'upstream_reports_required')
   assert.equal(unpack(await send(env,call(inputs,{symbol:'MSFT'})),true).error,'insufficient_history')
 })
 test('scheduled collection takes actual runtime clock, no caller overrides, one write with readback',async t=>{

@@ -136,3 +136,15 @@ test('structured replies and prose are different contracts, outputs do not prove
   assert.ok(result.waitReasons.includes('portfolio_manager:invalid_shape'))
   assert.equal(result.decision,'Wait')
 })
+
+test('all twelve roles reject a changed price snapshot while keeping scoped evidence',()=>{
+  const price={source:b.source,basis:b.basis,priceId:'a'.repeat(64)}
+  const packet={...b,price},all=fakeReplies(),prior={}
+  for(const id of ids){
+    assert.throws(()=>roleRequest(packet,id,prior,'b'.repeat(64)),/price_snapshot_changed/)
+    const r=roleRequest(packet,id,prior,price.priceId)
+    assert.deepEqual(r.price,price)
+    assert.deepEqual(r.evidence,roleRequest(b,id,prior).evidence)
+    prior[id]=all[id]
+  }
+})

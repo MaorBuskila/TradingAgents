@@ -12,7 +12,7 @@ type Review={
   reports:{id:string,label:string,body:string}[]
 }
 type Brief={
-  day:string, previous:string, total:number, covered:number, missing:string[], rows:Row[], top:Row[],
+  day:string, previous:string, total:number, covered:number, missing:string[], review?:string[], rows:Row[], top:Row[],
   archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
 }
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
@@ -118,7 +118,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
     </div>
     {b.covered>0&&<div className="m14-breadth"><span>{b.rows.filter(r=>r.pct>0).length} עלו</span><span>{b.rows.filter(r=>r.pct<0).length} ירדו</span><span>{b.rows.filter(r=>r.pct===0).length} ללא שינוי</span><b>{b.rows.filter(r=>r.material).length} עברו את הסף</b></div>}
     {b.covered===0?<div className="m14-note">אין מספיק נתונים להשוואה בין הסגירות.</div>:<>
-      {b.missing.length>0&&<div className="m14-note">אין נתונים להשוואה עבור <bdi>{b.missing.join(', ')}</bdi>.</div>}
+      {b.missing.length>0&&<div className="m14-note">נתונים חסרים או ממתינים לבדיקה עבור <bdi>{b.missing.join(', ')}</bdi>.</div>}
       {b.top.length===0?<div className="m14-note">{b.covered===b.total?'יום שקט ברשימת המעקב. ':''}אף אחת מהמניות שנבדקו לא עברה את סף השינוי. אין מקרה להעמקה.</div>:
       <div className="m14-cards">
         {b.top.slice(0,3).map(r=><article key={r.symbol}>
