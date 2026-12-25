@@ -2,13 +2,21 @@
 
 25.12.2026 · [מקור](https://github.com/TauricResearch/TradingAgents/pulls) · [מאגר](pr-registry.json) · 124 פתוחות כולל טיוטה אחת. 122 ל־main ושתיים ל־0.7.x.
 
+## P025 · בדיקות מקומיות וביקורת עצמאית
+
+[ביקורת טיוטות 2–4](p025/REVIEW.md) · [שחזור](p025/replay.mjs) · [תיקון מוצע ל־Worker](p025/worker-risk.patch)
+
+הכפילויות ביומן הגולמי אינן קלט ל־Backtest הטכני שנבדק. תאריכי מסחר כפולים נדחו ועותק תדריך יומי הוחרג. תיקון דיוק נפרד ל־Sharpe ב־v23.20 אומת בסביבה מבודדת. נדרשת סקירה לפני שילוב. בטיוטה 3 מומלץ להוסיף סדרה שאינה ליניארית.
+
+בדיקות טיוטות 5–7 עברו. ארבע בדיקות לחברות השוואה, שמונה למתאם ו־2,000 תרחישי משקולות שבהם מספר החריגות הזעירות ירד מ־276 לאפס. ללא פריסה.
+
 ## תוצאות בדיקת P0 · 25.12.2026
 
 - [#1810](https://github.com/MaorBuskila/TradingAgents/pull/2) · שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. 2/5 baseline, 5/5 patched + 3/3 upstream
 - [#1686 / #1682](https://github.com/MaorBuskila/TradingAgents/pull/3) · חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. 11/11 synthetic indicator tests on Node 22 and 24
 - [#1781](https://github.com/MaorBuskila/TradingAgents/pull/4) · שמירה לפי סימול כבר קיימת. בשחזור יש כפילויות ביומן הגולמי. כלי סינון מבודד בלבד. 3/3 phases: write, restart, replay. 5 rows, 3 IDs. Projection rejects conflicts.
 
-הבדיקות מקומיות. 19 בדיקות Node, שלושה שלבי זיכרון ובדיקת טיפוסים עברו. אין שינוי בפריסה. השלב הבא הוא סקירה עצמאית של הטיוטות ואימות צרכני היומן לפני שילוב.
+הבדיקות מקומיות. 19 בדיקות Node, שלושה שלבי זיכרון ובדיקת טיפוסים עברו. אין שינוי בפריסה. הביקורת מתועדת ב־P025.
 
 עד שלושה נושאים במקביל בשלב הראשון. התור הוא המלצה. יש לתאם בעלות ב־planning.md לפני מימוש. לכל משימה ענף נפרד ומבקר עצמאי. אין לשלב לפני בדיקת התאמה למנוע הנעול, רגרסיה מול Maor, עלות, ראיות, בדיקת חידוש הרצה ותיעוד דרך חזרה. שינוי החלטות מחייב בדיקה היסטורית ומבחן קדימה. רק מתאם השילוב רשאי לקדם לענף שילוב בתיאום.
 
@@ -35,12 +43,12 @@ python3 check.py /tmp/upstream-open.json
 | PR | דירוג | תחום | מצב מקומי | נימוק | השוואה או זיקה |
 |---|---|---|---|---|---|
 | [#1810](https://github.com/TauricResearch/TradingAgents/pull/1810) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/2) | שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. |  |
-| [#1807](https://github.com/TauricResearch/TradingAgents/pull/1807) | P0 | valuation | triage | כפילות עמיתים מעוותת השוואות שווי, לבדוק לצד #1794 | 1794 |
-| [#1795](https://github.com/TauricResearch/TradingAgents/pull/1795) | P0 | compute | triage | סדרה קבועה עלולה להחזיר מתאם מטעה, להשוות ל־#1791 | 1791 |
-| [#1794](https://github.com/TauricResearch/TradingAgents/pull/1794) | P0 | valuation | triage | הסרת עמיתים כפולים אחרי נרמול סימולים, להשוות ל־#1807 | 1807 |
-| [#1791](https://github.com/TauricResearch/TradingAgents/pull/1791) | P0 | compute | triage | מתאם אינו מוגדר כשסדרה מיושרת קבועה, להשוות ל־#1795 | 1795 |
+| [#1807](https://github.com/TauricResearch/TradingAgents/pull/1807) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/5) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1794 |
+| [#1795](https://github.com/TauricResearch/TradingAgents/pull/1795) | P0 | compute | [covered](https://github.com/MaorBuskila/TradingAgents/pull/6) | הגנה קיימת מחזירה null לסדרה קבועה. | 1791 |
+| [#1794](https://github.com/TauricResearch/TradingAgents/pull/1794) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/5) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1807 |
+| [#1791](https://github.com/TauricResearch/TradingAgents/pull/1791) | P0 | compute | [covered](https://github.com/MaorBuskila/TradingAgents/pull/6) | הגנה קיימת מחזירה null לסדרה קבועה. | 1795 |
 | [#1781](https://github.com/TauricResearch/TradingAgents/pull/1781) | P0 | memory | [covered_with_caveat](https://github.com/MaorBuskila/TradingAgents/pull/4) | שמירה לפי סימול כבר קיימת. בשחזור יש כפילויות ביומן הגולמי. כלי סינון מבודד בלבד. |  |
-| [#1768](https://github.com/TauricResearch/TradingAgents/pull/1768) | P0 | risk | triage | משקולות תיק עלולות לחרוג מהתקרה או לא להסתכם באחד |  |
+| [#1768](https://github.com/TauricResearch/TradingAgents/pull/1768) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/7) | היטל סופי מונע חריגות זעירות מהתקרה. אין ראיה לחריגה גדולה בגרסה הנעולה. |  |
 | [#1694](https://github.com/TauricResearch/TradingAgents/pull/1694) | P0 | fundamentals | triage | הבחנה בין תזרים ממונף לתזרים תקני מונעת השוואה מטעה. |  |
 | [#1686](https://github.com/TauricResearch/TradingAgents/pull/1686) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1682 |
 | [#1682](https://github.com/TauricResearch/TradingAgents/pull/1682) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1686 |
