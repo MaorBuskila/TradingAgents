@@ -1,0 +1,38 @@
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smart Money · SM-006.2</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fa;color:#15263b;max-width:1050px;margin:auto;padding:16px;font:16px/1.6 Arial,sans-serif}header{background:#112943;color:white;padding:22px;border-radius:15px}section{background:white;border-radius:14px;padding:16px;margin:14px 0;border:1px solid #dae4ee}h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(25px,4vw,39px);line-height:1.2}h2{font-size:21px}small,footer{color:#50637a}header small{color:#8ce0ce;letter-spacing:2px}select{max-width:100%;font:inherit;padding:6px;border:1px solid #b0becb;color:#10233c;background:white;border-radius:7px}table{border-collapse:collapse;min-width:100%;font-size:14px;text-align:right}td,th{padding:9px 7px;border-bottom:1px solid #e3e9ef;white-space:nowrap}th{background:#eaf0f6}td:not(:first-child){direction:ltr;text-align:center;font-variant-numeric:tabular-nums}th:not(:first-child){text-align:center}td:first-child{position:sticky;right:0;background:white;white-space:normal;min-width:140px;max-width:240px}tr.ref td{background:#e3f4f2;font-weight:bold}.scroll{overflow:auto}svg{width:100%;direction:ltr}.gain{color:#007560}.loss{color:#b2393b}summary{cursor:pointer;font-weight:bold}a{color:#19557b}
+.bad{color:#ad352e}.ok{color:#00745e}.note{border-right:4px solid #168676}.tag{color:#1e5963;font-weight:bold}td:first-child{min-width:120px}
+</style><header><small>SMART MONEY / SM-006.2</small><h1>כמה עלתה ההגנה מירידה של 30%?</h1>
+54 רבעוני דיווח · 100 מנהלים ברשימה · 5,124 הגשות · עד 24 בדצמבר 2026</header>
+<section class="note"><h2>הסיכון ירד, וגם התשואה</h2>
+<p>בחירת עשרה מנהלים לפי שמונת המחזורים הקודמים הניבה תשואה מצטברת של 532% וירידה של 44.7%. אחרי הגבלת החשיפה למניה ולסקטור עדיין נרשמה ירידה של 35.2%. הקצאת 70% מהמשקל המוגבל לכל מניה הורידה את הירידה ל־25.5% ואת התשואה ל־240.4%, לעומת 330.5% במדד כולל דיבידנדים.</p>
+<b>אף גרסה שנבדקה לא שילבה תשואה גבוהה מהמדד וירידה מרבית של עד 30% בתקופה המשותפת.</b></section>
+<section><h2>התיק הניסיוני · מצב התחלתי</h2><div class="tag">100,000 דולר מדומים במזומן · 0 ביצועים</div><p>תאריך ההערכה האחרון הוא 24 בדצמבר 2026. ההקצאה הראשונה ממתינה לסגירת המסחר ב־28 בדצמבר, בכפוף לקבלת מחירים תקינים. אין חיבור לברוקר.</p><div id="targets" class="scroll"></div><p>המניות מייצגות תשעה ניירות שונים מתוך בחירות עשרה מנהלים. 37% נשארים במזומן לפני עלויות. כל משקל מוגבל בכניסה. אחרי ירידה של 20% בסגירה נרשמת הוראת דמה למימוש מלא בסגירה הבאה וננעלת הכניסה מחדש.</p>
+<p>בבדיקה ההיסטורית כלל העצירה העביר את התיק למזומן ב־17 במרץ 2020. הוא החמיץ את ההתאוששות והניב 39.7% עד סוף הבדיקה. יעד הסיכון אינו מובטח. התיק החדש מתחיל בניסוי נפרד מאפס עסקאות.</p></section>
+<section><h2>השוואה אחרי תקופת הלמידה</h2><p>20 בנובמבר 2015 עד 24 בדצמבר 2026 · סכום התחלתי של 100 דולר</p><select id="choice" aria-label="בחירת תיק"></select>
+<div id="graph"></div><div id="legend"></div><small>ירוק · התיק הנבחר &nbsp; כחול · S&amp;P 500 כולל דיבידנדים</small><div class="scroll" id="stats"></div>
+<p>הירידה המרבית נמדדת מסגירת שיא לסגירת שפל. עמודת החריגה מציגה את שיעור ההדמיות שעברו ירידה של 30% מתוך 5,000 דגימות חוזרות של מקטעי 21 ימי מסחר. בגרסה עם עצירה נדגמו התשואות לאחר העצירה, ללא הפעלה מחדש של כלל העצירה בכל תרחיש. שארפ מבוסס על ריבית אפס.</p></section>
+<section><h2>בדיקה ארוכה החל מנובמבר 2013</h2><div class="scroll" id="long"></div><p>הרבעון השני של 2013 שימש בסיס להשוואת כמויות. האות הראשון הופעל אחרי פרסום דוחות הרבעון השלישי. נדרשו שמונה מחזורים לפני הפעלת דירוג המנהלים. הרשימה נבחרה בדיעבד ולכן התקופה המוקדמת חשופה להטיית בחירה.</p></section>
+<section><h2>אילו מניות נבחרו בכל רבעון?</h2><select id="period" aria-label="רבעון"></select><p id="desc"></p><div id="weights" class="scroll"></div><small>המשקלים מוצגים בכניסה לפני עלויות. למשקל המלא תקרה של 10% לנייר ו־25% לסקטור. בגרסה המופחתת כל משקל מוכפל ב־0.7.</small></section>
+<section><h2>שיטת ההשוואה והפערים</h2><p>בכל רבעון נבחרה לכל מנהל האחזקה בעלת השווי הגבוה ביותר מבין המניות שהגדיל. רק דיווחים שהיו זמינים עד היום ה־50 לאחר סוף הרבעון נכללו. הביצוע בסגירה הבאה. דירוג המנהלים דורש פעילות בארבעה משמונת המחזורים הקודמים לפחות. בחירת המומנטום משקללת שווה בשווה את שלוש קרנות הסקטור החזקות בשנה שקדמה לחודש האחרון.</p><p>עלויות מניות וקרנות סקטור הן 0.1% לכל צד, ללא מס וללא ריבית על מזומן. בתרחיש היקר העלות 0.25%. המדד ו־SPY נמדדים בהחזקה רצופה. הסימולציה מתבססת על שערי סגירה מתואמים.</p>
+<p>מתוך 3,152 אותות, 2,634 תומחרו מהמקור הראשי ו־69 ממקור משלים. ארבע סדרות נעצרו במהלך תקופת ההחזקה והוקפאו במחיר הזמין האחרון. 449 אותות הוחרגו בשל מחירים חסרים, זהות לא ודאית או פיצול. התמורות במיזוגים ובמחיקות לא אומתו במלואן. הסקטורים ומיפוי הסימולים מבוססים על מידע מאוחר. אין ראיה מובהקת ליתרון עתידי.</p>
+<footer><a href="https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets">SEC 13F</a> · SEC N-PORT · Yahoo Finance · Stock Analysis</footer></section>
+<script>
+const d=PAYLOAD,el=x=>document.getElementById(x),names={all:'כל המנהלים הזמינים',index:'S&P 500 TR',spy:'SPY',dynamic:'עשרה מנהלים',capped:'מגבלות מניה וסקטור',allocation70:'הקצאה של 70%',half:'הקצאה של 50%',guarded:'70% ועצירה',momentum:'מומנטום סקטוריאלי',higher_cost:'מוגבל בעלות גבוהה',stress:'מוגבל עם הפחתת מחיקה'};
+const pct=x=>(+x).toFixed(1)+'%',num=x=>(+x).toFixed(2);
+function table(id,cols,rows){el(id).innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(a=>'<tr>'+a.map(b=>'<td>'+b+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function stats(id,rows){table(id,['אסטרטגיה','מצטברת','פער בנקודות','ירידה מרבית','שארפ','חריגה בהדמיות'],rows.map(a=>[names[a.name],pct(a.total),num(a.excess),'<b class="'+(a.dd>=-30?'ok':'bad')+'">'+pct(a.dd)+'</b>',num(a.sharpe),pct(100*a.breach)]))}
+stats('long',d.results.slice(0,3));stats('stats',d.results.slice(3));
+table('targets',['סימול','סקטור','משקל יעד'],Object.entries(d.targets.weights).map(([k,v])=>[k,d.targets.sectors[k],pct(v*100)]));
+for(let a of d.results.slice(3))if(a.name!=='index')el('choice').add(new Option(names[a.name],a.name));el('choice').value='allocation70';
+function draw(){let k=el('choice').value,n=d.nav,m=Math.ceil(Math.max(...n.map(x=>Math.max(x[k],x.index))));
+let s='<svg viewBox="0 0 720 240" direction="ltr" aria-label="התפתחות שווי התיק">';
+for(let i=0;i<5;i++)s+='<path d="M48 '+(200-45*i)+' h647" stroke="#dae3eb"/><text x="4" y="'+(205-45*i)+'">'+(m*25*i)+'</text>';
+for(const [j,c] of [['index','#265888'],[k,'#048368']])s+='<polyline fill="none" stroke="'+c+'" stroke-width="2" points="'+n.map((a,b)=>[48+b*647/(n.length-1),200-180*a[j]/m].join(',')).join(' ')+'"/>';
+for(let i=0;i<6;i++)s+='<text x="'+(45+i*116)+'" y="225">'+(2016+i*2)+'</text>';el('graph').innerHTML=s+'</svg>';
+el('legend').textContent='שווי סופי בתיק '+num(100*n.at(-1)[k])+' דולר לעומת '+num(100*n.at(-1).index)+' במדד'}
+el('choice').onchange=draw;draw();
+const a=d.allocation.slice(8).reverse();a.forEach((r,i)=>el('period').add(new Option(r.quarter,i)));
+function change(){let r=a[el('period').value];el('desc').textContent='תאריך כניסה '+r.entry+' · '+r.available+' מנהלים עם הגדלה מתומחרת · '+r.selected+' נבחרו';table('weights',['נייר','משקל מוגבל','משקל מופחת'],Object.entries(JSON.parse(r.weights)).map(([k,v])=>[k,pct(100*v),pct(70*v)]))}
+el('period').onchange=change;change()
+</script></html>

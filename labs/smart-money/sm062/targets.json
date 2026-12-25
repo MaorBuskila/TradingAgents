@@ -1,0 +1,25 @@
+{
+  "asof": "2026-12-24",
+  "weights": {
+    "AMZN": 0.07,
+    "APP": 0.07,
+    "AVTX": 0.07,
+    "INVH": 0.07,
+    "META": 0.07,
+    "MU": 0.07,
+    "TDG": 0.07,
+    "UNH": 0.07,
+    "V": 0.07
+  },
+  "sectors": {
+    "AMZN": "XLY",
+    "APP": "XLC",
+    "AVTX": "XLV",
+    "INVH": "XLRE",
+    "META": "XLC",
+    "MU": "XLK",
+    "TDG": "XLI",
+    "UNH": "XLV",
+    "V": "XLF"
+  }
+}
