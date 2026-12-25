@@ -12,7 +12,7 @@ type Review={
   reports:{id:string,label:string,body:string}[]
 }
 type Brief={
-  day:string, previous:string, total:number, covered:number, missing:string[], review?:string[], rows:Row[], top:Row[],
+  day:string, previous:string, total:number, covered:number, missing:string[], priceOnly?:Record<string,{close:number,prevClose:number,pct:number}>, rows:Row[], top:Row[],
   archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
 }
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
@@ -73,7 +73,11 @@ function AllRows({b,onPick}:{b:Brief,onPick:PickSymbol}){
             <td><bdi dir="ltr">{money.format(r.prevClose)}</bdi></td>
             <td><Move pct={r.pct}/></td>
           </tr>)}
-          {missing.map(s=><tr key={s}><th scope="row"><Pick symbol={s} onPick={onPick}/></th><td colSpan={3}>חסרים נתונים להשוואה</td></tr>)}
+          {missing.map(s=><tr key={s}><th scope="row"><Pick symbol={s} onPick={onPick}/></th> {b.priceOnly?.[s]?<>
+            <td><bdi>{money.format(b.priceOnly[s].close)}</bdi></td>
+            <td><bdi>{money.format(b.priceOnly[s].prevClose)}</bdi></td>
+            <td><Move pct={b.priceOnly[s].pct}/> · מחזור בבדיקה</td>
+          </>:<td colSpan={3}>חסרים נתונים להשוואה</td>}</tr>)}
         </tbody>
       </table>
     </div>}

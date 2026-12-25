@@ -16,6 +16,7 @@ type StudyData={
   packet:{symbol:string,day:string,barCount:number,indicators:Record<string,number|null>,roles:{id:string}[],gate:string}|null
   audit?:{symbol:string,day:string,completed:number,conclusion:string}|null
   review?:{outputs:Record<string,string|Record<string,string>>,supported:number}|null
+  chartOnly?:Omit<Bar,"volume">[]
   bars:Bar[]
 }
 const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:2,minimumFractionDigits:2})
@@ -37,7 +38,7 @@ function save(symbol:string,bars:Bar[]){
  window.setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 
-function Chart({bars,symbol}:{bars:Bar[],symbol:string}){
+function Chart({bars,symbol}:{bars:Omit<Bar,"volume">[],symbol:string}){
  const [hidden,setHidden]=useState<number[]>([])
  const [span,setSpan]=useState(500)
  const [cursor,setCursor]=useState<number|null>(null)
@@ -163,7 +164,8 @@ export default function Study(){
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
      <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
-     {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
+     {state==='ready'&&data?.chartOnly?.length===500?<><p role="status">מחירי הסגירה זמינים. המחזור השתנה בין קריאות ב־10% לפחות. המחקר ממתין לקריאה חוזרת.</p>
+       <Chart key={symbol} bars={data.chartOnly} symbol={symbol}/></>:!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
        <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='material_revision'?'שינוי מהותי בין קריאות':i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
        :'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>
        {data.quality?.warnings.some(w=>w.day===last?.day)&&<p>מחזור חריג ביחס ל־20 ימי המסחר הקודמים. כדאי לבדוק את נתוני המחזור.</p>}

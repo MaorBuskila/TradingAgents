@@ -17,7 +17,8 @@ export async function collect(env) {
 async function view(env,symbol,now){
   const {bySymbol,checks}=await snapshot(env.DB,now,symbol)
   const bars=bySymbol[symbol]??[], quality=checks[symbol]
-  if(bars.length!==500||quality?.status!=='ok')return {bars:[],packet:null,quality}
+  if(bars.length!==500||quality?.status!=='ok')return {bars:[],packet:null,quality,
+    chartOnly:quality?.volumeOnly?bars.map(({day,open,high,low,close})=>({day,open,high,low,close})):[]}
   const packet=agentBundle(symbol,bars)
   const bytes=new TextEncoder().encode(JSON.stringify([symbol,'sip','raw',bars]))
   const priceId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -39,9 +40,9 @@ export async function roleInput(env,symbol,role,prior={},priceId) {
   return roleRequest(await inputs(env,symbol),role,prior,priceId)
 }
 export async function dashboard(env,symbol) {
-  const [{bars,packet,quality},totals,report] = await Promise.all([view(env,symbol,Date.now()),progress(env),
+  const [{bars,packet,quality,chartOnly},totals,report] = await Promise.all([view(env,symbol,Date.now()),progress(env),
     env.DB.prepare('SELECT symbol,day,completed,conclusion FROM ta_audits WHERE symbol=? ORDER BY day DESC LIMIT 1').bind(symbol).first()])
-  return {quality,symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
+  return {chartOnly,quality,symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
 }
 
 // The first private smoke run is immutable. No machine-generated role output

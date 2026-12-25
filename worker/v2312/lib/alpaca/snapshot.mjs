@@ -65,7 +65,7 @@ export function project(history,samples,now,checks={}) {
         if(changed.length) revisions.push({day,changed})
         if(changed.some(k=>latest.stamp===prior.stamp ||
           Math.abs(bar[k]-prior.b[k]) >= prior.b[k]*(k==='volume'?0.10:0.0025))){
-          issues.push({day,reason:'material_revision'})
+          issues.push({day,reason:changed.length===1&&changed[0]==='volume'?'volume_revision':'material_revision'})
         }
       }
       const prev=base[symbol].at(-1)
@@ -77,7 +77,7 @@ export function project(history,samples,now,checks={}) {
       base[symbol].push(bar)
     }
     base[symbol]=base[symbol].slice(-500)
-    checks[symbol]={issues,revisions,warnings,status:issues.length?'review':'ok',independentConfirmation:false}
+    checks[symbol]={volumeOnly:issues.length>0&&issues.every(i=>i.reason==='volume_revision'),issues,revisions,warnings,status:issues.length?'review':'ok',independentConfirmation:false}
   }
   return base
 }

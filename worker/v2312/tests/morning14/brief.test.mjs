@@ -70,6 +70,8 @@ test('material corrections block all readers until a stable reread',async()=>{
    const list=[trial('18:35',100),trial('18:40',100)]
    Object.assign(list[1].bars.NVDA,patch)
    const db=readonly(samples(list))
+   const result=await current(db,early)
+   assert.equal(result.priceOnly.NVDA?.close,patch.volume?100:undefined)
    assert.deepEqual((await current(db,early)).review,['NVDA'])
    await assert.rejects(inputs({DB:db},'NVDA',early),/price_review_required/)
    assert.deepEqual(await windowBars({DB:db},'NVDA',early),[])
