@@ -13,7 +13,7 @@ test('provider outage cannot enable fresh pricing',async()=>{
  const x=await collect({get:fail,now})
  assert.equal(x.dataQuality.priceFinal,false)
  assert.equal(x.dataQuality.errors.validation,"price metadata unavailable")
- assert.equal(x.dataQuality.requests,4)
+ assert.equal(x.dataQuality.requests,6)
  assert.ok(Object.values(x.sources).every(s=>s.origin==='archive'))
  assert.equal(x.quality.status,'historical')
  assert.match(x.manifest,/^[0-9a-f]{64}$/)
@@ -29,7 +29,7 @@ test('independent DFF refresh and SEC accession checks',async()=>{
    return fail()
  }
  const x=await collect({get,now})
- assert.equal(calls.length,4)
+ assert.equal(calls.length,5)
  assert.deepEqual(x.dataQuality.refreshed,['dff'])
  assert.equal(x.sources.dff.effective_pct,4.11)
  assert.equal(x.sources.sec.origin,'archive')
@@ -64,4 +64,45 @@ test('symbol, price disagreement, invalid candles and stale or duplicate dates f
   change(f)
   assert.throws(()=>verifiedHistory(f.y,f.n,'2027-12-31'))
  }
+})
+function historyPage(){
+ let d='2026-12-24',rows=''
+ for(let i=0;i<50;i++){
+   const stamp=new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
+   rows+='<tr>'+[stamp,100,101,98,99,77,'-1%','3,000'].map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+   d=lastSession(Date.parse(d))
+ }
+ return '<h1>NVIDIA Corporation (NVDA)</h1> NASDAQ: NVDA · USD <table><tr><th>Date Open High Low Close Adj. Close Change Volume</th></tr>'+rows+'</table>'
+}
+const doc='NVIDIA Corporation NVDA 10-Q Condensed Consolidated Statements of Income (In millions, except per share data) (Unaudited) Three Months Ended Nine Months Ended Oct 25, 2026 Oct 26, 2025 Oct 25, 2026 Oct 26, 2025 Revenue $ 115,844 and Net income $ 65,287 end'
+const pages=(prices,sec,confirmation)=>async url=>url.includes('stockanalysis')?new Response(prices):url.includes('Archives')?new Response(sec):confirmation&&url.includes('nasdaq')?Response.json(confirmation):new Response(null,{status:403})
+test('single-source fallback and pinned filing, no archive indicators reused',async()=>{
+ const x=await collect({now,get:pages(historyPage(),doc)})
+ assert.equal(x.dataQuality.mode,'unconfirmed')
+ assert.equal(x.dataQuality.requests,6)
+ assert.equal(x.dataQuality.priceFinal,false)
+ assert.equal(x.sources.sec.origin,'refresh')
+ assert.equal(x.sources.secArchive.origin,'archive')
+ assert.equal(x.sources.sec.usd_millions.revenue,115844)
+ assert.equal(x.history50.length,50)
+ assert.equal(x.indicators.close_50_sma,99)
+ assert.equal(x.indicators.close_100_sma,undefined)
+ assert.equal(x.bars.at(-1).volume,3000)
+})
+test('fallback rejects incorrect issuer, stale prices, filing date or values',async()=>{
+ for(const html of [historyPage().replaceAll('NVDA','AMD'),historyPage().replace('Dec 24','Dec 23'),historyPage().replace('USD','CAD')]){
+  const x=await collect({now,get:pages(html,doc.replace('65,287','65,288'))})
+  assert.equal(x.dataQuality.mode,'historical')
+  assert.equal(x.sources.sec.origin,'archive')
+  assert.equal(x.sources.prices.origin,'archive')
+ }
+ const x=await collect({now,get:pages(historyPage(),doc.replace('Oct 25','Oct 26'))})
+ assert.equal(x.sources.sec.origin,'archive')
+})
+test('fallback requires two corroborating closes, conflict blocks',async()=>{
+ const ref={data:{symbol:'NVDA',tradesTable:{rows:[{date:'12/24/2026',close:'$99'},{date:'12/23/2026',close:'$99'}]}}}
+ const read=()=>collect({now,get:pages(historyPage(),doc,ref)})
+ assert.equal((await read()).dataQuality.mode,'verified')
+ ref.data.tradesTable.rows[1].close='$100'
+ assert.equal((await read()).dataQuality.mode,'historical')
 })

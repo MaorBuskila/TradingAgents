@@ -1,3 +1,5 @@
+import {validateInput,validateTransition} from '../integration/gate.mjs'
+import {confirm} from './confirm.mjs'
 import {advance,allowed,specialists} from '../../cloud245/engine/advance.mjs'
 import {project} from './contract.mjs'
 import {collect} from '../data/collect.mjs'
@@ -35,8 +37,15 @@ export async function start(db,p,collector=collect){
  ensure(lock,'already starting')
  try{
   const input=await collector()
+  if(p.web){
+   confirm(input,p.web)
+   delete input.manifest
+   input.priceId=await hash(input.history50)
+   input.manifest=await hash(input)
+  }
+  validateInput(input)
   ensure(input.symbol===symbol&&input.bars.every(b=>!b.symbol||b.symbol===symbol),'mixed symbols')
-  ensure(Number.isSafeInteger(input.dataQuality.requests)&&input.dataQuality.requests>=0&&input.dataQuality.requests<=6,'request count')
+  ensure(Number.isSafeInteger(input.dataQuality.requests)&&input.dataQuality.requests>=0&&input.dataQuality.requests<=9,'request count')
   const s={...initial,status:'open',input,input_id:await hash({input,question}),elapsed_ms:Date.now()-t}
   ensure(await db.put(path,json(s),lockOpts(lock)),'collection conflict')
   await db.put(prefix+'_latest',json({run}))
@@ -114,6 +123,7 @@ export async function step(db,p){
   }
   next.elapsed_ms+=Date.now()-t
   if(next.status==='completed')next.envelope=project(next)
+  validateTransition(s,next)
   ensure(await db.put(path,json(next),lockOpts(lock)),'lost reservation')
   return visible(next)
  }catch(e){

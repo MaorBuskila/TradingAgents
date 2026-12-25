@@ -1,6 +1,6 @@
 # NVDA research in the existing private 24.5 lab
 
-The question and symbol are the only research inputs. The client supplies a unique run identifier. A new run attempts four fixed public GETs, records failure or refresh per source, and retains the dated private archive when needed. A missing confirmation or invalid instrument keeps prices historical. Only the latest two vendor closes are cross-checked on a successful refresh. No orders, Tauric, schedule or external inference provider. The zero credit fields exclude ChatGPT host usage. The conservative session calendar supports 2026–27 cutoffs.
+The question and symbol are the only research inputs. The client supplies a unique run identifier. A new run attempts four primary public GETs and up to two document fallbacks, records failure or refresh per source, and retains the dated private archive when needed. A missing confirmation or invalid instrument keeps prices historical. The optional host adds three public lookups. It checks 50 closes against the input, checks the last two against another publisher, and confirms two figures from a specific quarterly filing. No guarantee of independent feeds, adjusted bars or most recent filing. When Worker downloads fail, a matching archived window is required. The lab cannot roll the archive forward through host checks alone. No orders, Tauric, schedule or external inference provider. The zero credit fields exclude ChatGPT host usage. The conservative session calendar supports 2026–27 cutoffs.
 
 ## Host protocol
 
@@ -15,7 +15,8 @@ Use the exact same step to retry after interruption. Compare-and-set guards writ
 Follow the parent cloud245 build instructions with the authorized archive at cloud245/private/input.json, Node 24 and offline dependencies. Keep all private inputs and generated build products out of Git.
 
     bash cloud245/engine/build.sh
-    node --test stage1/data/test-collect.mjs stage1/engine/test.mjs
+    node --test stage1/data/test-collect.mjs stage1/engine/test*.mjs stage1/host/test.mjs stage1/integration/test-gate.mjs
+    node stage1/verification/accept.mjs stage1/integration/audit.mjs --int030
     esbuild stage1/engine/worker.mjs --platform=node --target=es2022 --format=esm --bundle --outfile=/tmp/research-worker.js --minify --external:node:*
 
 Use the governance validator on the audit response and see verification/README.md for independent integration checks. Provider promotion remains on hold.

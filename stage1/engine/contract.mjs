@@ -76,14 +76,14 @@ export function project(state) {
     evidence_ids:cited, arguments:{}});
   const limitations = [
     ...(input.limitations || []).map(text),
-    ...input.dataQuality.priceFinal?[]:["Historical snapshot only. Price finality and freshness are unverified."],
+    ...input.dataQuality.priceFinal?[]:["Raw prices only. No settlement finality."],
     "Evidence times refer to local computation. Original source dates appear in the run.",
   ];
   if (!input.price_as_of) limitations.push("Price timestamp is the first local lookup, not the exchange close.");
   return {
     schema_version:"v24.1", run_id:run, decision_id:id(run+".decision"),
     input_id:id(state.input_id ?? run+"."+id(input.priceId)), symbol, as_of, status,
-    trading_approved:false, price:{basis, currency, final:input.dataQuality.priceFinal===true, as_of:observed},
+    trading_approved:false, price:{basis, currency, final:false, as_of:observed},
     evidence, routing, decision:{summary,evidence_ids:cited,limitations},
     usage:{data_credits:0,ai_credits:0,requests:input.dataQuality.requests,elapsed_ms},
     resume:{revision,checkpoint_id:id(run+".checkpoint."+revision),

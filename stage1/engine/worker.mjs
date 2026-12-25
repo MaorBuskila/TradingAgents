@@ -44,7 +44,7 @@ export default {async fetch(req,env){
   }
  }
  if(path==='/stage1/start'&&req.method==='POST'&&req.headers.get('origin')===u.origin&&req.headers.get('content-type')==='application/json'){
-  try{return json(await start(db,await req.json()))}catch(e){return json({error:e.message.slice(0,250)},409)}
+  try{return json(await start(db,(({run,symbol,question})=>({run,symbol,question}))(await req.json())))}catch(e){return json({error:e.message.slice(0,250)},409)}
  }
  return legacy.fetch(req,env)
 }}

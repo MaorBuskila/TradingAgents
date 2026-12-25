@@ -88,8 +88,9 @@ function render(s){
  if(i.symbol&&i.symbol!=='NVDA'||env.run_id&&env.run_id!==s.run||env.symbol&&env.symbol!=='NVDA')throw Error('זהות הדוח אינה תואמת להרצה');
  $('body').hidden=false;draw(i);
  set('topic',s.question||'מסקנת המחקר');set('status',({completed:'הושלם',partial:'חלקי',blocked:'חסום',open:'פתוח',collecting:'איסוף נתונים'})[s.status]||s.status);
- set('quality',[q.mode&&'מצב הנתונים · '+q.mode,q.asOf&&'מועד הבדיקה · '+q.asOf,env.price?.final===false&&'סופיות המחירים לא אומתה'].filter(Boolean).join('  |  '));
- if(q.errors?.prices&&q.errors?.confirmation)$('quality').append(' · שני מקורות המחיר לא החזירו נתונים. לא ניתן לאמת את הסימול. אין עדות שהתקבל סימול אחר.');
+ set('quality',[q.mode&&'מצב הנתונים · '+({historical:'היסטורי',verified:'הצלבה חלקית',unconfirmed:'למחקר בלבד'}[q.mode]||q.mode),q.asOf&&'מועד הבדיקה · '+q.asOf,env.price?.final===false&&'סופיות המחירים לא אומתה'].filter(Boolean).join('  |  '));
+ if(q.hostChecked)$('quality').append(' · המארח בדק 50 סגירות, הצליב את שתי האחרונות ובדק הכנסות ורווח נקי בדוח הרבעוני. אין אישור למסחר.');
+ else if(q.mode==='historical'&&q.errors?.prices&&q.errors?.confirmation)$('quality').append(' · שני מקורות המחיר לא החזירו נתונים. לא ניתן לאמת את הסימול. אין עדות שהתקבל סימול אחר.');
  set('run',s.run);set('decision',env.decision_id?'מזהה החלטה · '+env.decision_id:'');
  $('json').href='/stage1/state?run='+encodeURIComponent(s.run);
  for(const id of ['report','sources','evidence','limits','metrics'])set(id,'');
@@ -106,7 +107,7 @@ function render(s){
  }
  if(!ids.size)set('evidence','עדיין לא נרשמו ראיות');
  if(dec.summary)cite(dec.summary,ids);else set('report',s.status==='blocked'?'המחקר נעצר. יש לבדוק את מגבלות הנתונים.':'להמשך המחקר יש לבקש מ־ChatGPT להפעיל את כלי ה־MCP של המעבדה עם מזהה ההרצה '+s.run+'.');
- for(const [key,v] of Object.entries(sources)){if(!v)continue;const d=add($('sources'),'details');add(d,'summary',[v.title||key,v.date||v.asOf].filter(Boolean).join(' · '));if(v.note)add(d,'p',v.note);safe(d,'פתיחת המקור',v.url)}
+ for(const [key,v] of Object.entries(sources)){if(!v)continue;const d=add($('sources'),'details');add(d,'summary',[v.title||key,v.date||v.asOf,v.origin==='archive'?'ארכיון':v.via?'נבדק במארח':'רוענן במעבדה'].filter(Boolean).join(' · '));if(v.note)add(d,'p',v.note);safe(d,'פתיחת המקור',v.url)}
  if(!$('sources').children.length)set('sources','טרם התקבלו מקורות');
  const limits=[...new Set([...(i.limitations||[]),...(dec.limitations||[])])];
  for(const l of limits.length?limits:['לא דווחו מגבלות'])add($('limits'),'li',l).dir='auto';

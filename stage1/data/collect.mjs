@@ -1,5 +1,6 @@
 // Single NVDA lab. All GET destinations and symbols are fixed. No credential forwarding.
 import archive from '../../cloud245/private/input.json' with {type:'json'}
+import {documents,stockHistory,publicReport} from './fallback.mjs'
 const DAY=86400000
 const closed=new Set(('2024-01-01 2024-01-15 2024-02-19 2024-03-29 2024-05-27 2024-06-19 2024-07-04 2024-09-02 2024-11-28 2024-12-25 '+
  '2025-01-01 2025-01-09 2025-01-20 2025-02-17 2025-04-18 2025-05-26 2025-06-19 2025-07-04 2025-09-01 2025-11-27 2025-12-25 '+
@@ -65,7 +66,7 @@ function indicators(a){
  const slow=ema(c,2/27),diff=ema(c,2/13).map((v,i)=>v-slow[i])
  const macd=diff.at(-1),macds=ema(diff,2/10).at(-1)
  return {rsi_14:up+down?100*up/(up+down):null,atr:wild(tr),macd,macds,macdh:macd-macds,
-   ...Object.fromEntries([20,50,100,200].map(n=>['close_'+n+'_sma',avg(c,n)]))}
+   ...Object.fromEntries([20,50,100,200].filter(n=>n<=c.length).map(n=>['close_'+n+'_sma',avg(c,n)]))}
 }
 function filing(data,asOf){
  check(Number(data?.cik)===1045810,'SEC issuer mismatch')
@@ -102,13 +103,21 @@ export async function collect({get=fetch,now=Date.now()}={}){
  const out=structuredClone(archive)
  for(const s of Object.values(out.sources))s.origin='archive'
  const results={}
- await Promise.all(Object.entries(urls).map(async([key,url])=>{
+ let requests=0
+ const request=async([key,url])=>{
+   requests++
+   const html=Object.hasOwn(documents,key)
    try{
-    const res=await get(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{Accept:key==='dff'?'text/csv':'application/json'}})
+    const res=await get(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{Accept:html?'text/html':key==='dff'?'text/csv':'application/json'}})
     check(res.ok,'HTTP '+res.status)
-    results[key]=key==='dff'?await res.text():await res.json()
+    results[key]=html||key==='dff'?await res.text():await res.json()
    }catch(e){errors[key]=/^HTTP \d+$/.test(e.message)?e.message:'fetch failed'}
- }))
+ }
+ await Promise.all(Object.entries(urls).map(request))
+ // Fallback on unavailability only. Never override contradictory provider data.
+ const fallback=Object.entries(documents).filter(([key])=>key==='publicPrices'?
+   errors.prices||errors.confirmation:errors.sec)
+ await Promise.all(fallback.map(request))
  const add=(key,value)=>{out.sources[key]={...value,origin:'refresh',retrievedAt:new Date().toISOString()};refreshed.push(key)}
  try{
    const history=verifiedHistory(results.prices,results.confirmation,expectedDay)
@@ -129,10 +138,40 @@ export async function collect({get=fetch,now=Date.now()}={}){
    add('sec',sec)
  }}catch{errors.sec='unverified filing'}
  try{if(results.dff)add('dff',policy(results.dff,asOf))}catch{errors.dff='unverified DFF'}
- const priceFinal=refreshed.includes('prices')
+ if(results.publicReport){
+  try{
+    const sec=publicReport(results.publicReport,asOf,archive.sources.sec)
+    out.sources.secArchive=out.sources.sec
+    add('sec',sec)
+  }catch(e){errors.publicReport=e.message}
+ }
+ let priceFinal=refreshed.includes('prices')
+ if(results.publicPrices&&!priceFinal){
+  try{
+   const previous=d=>lastSession(Date.parse(d+'T00:00:00Z'))
+   const history=stockHistory(results.publicPrices,expectedDay,previous)
+   const ref=results.confirmation?.data
+   if(results.confirmation){
+    check(ref?.symbol==='NVDA','confirmation symbol mismatch')
+    for(const b of history.slice(-2)){
+     const stamp=b.day.slice(5,7)+'/'+b.day.slice(8)+'/'+b.day.slice(0,4)
+     const rows=ref.tradesTable?.rows?.filter(x=>x.date===stamp)
+     check(rows?.length===1&&Math.abs(Number(String(rows[0].close).replace(/[$,]/g,''))-b.close)<.0051,'unconfirmed close')
+    }
+   }
+   if(results.prices)verifiedHistory(results.prices,{data:{symbol:'NVDA',tradesTable:{rows:history.slice(-2).map(x=>({date:x.day.slice(5,7)+'/'+x.day.slice(8)+'/'+x.day.slice(0,4),close:x.close}))}}},expectedDay)
+   const confirmed=!!(ref||results.prices)
+   Object.assign(out,{priceId:await hash(history),history50:history,bars:history.slice(-2),source:'Stock Analysis',basis:'raw',
+    indicators:indicators(history),indicatorHistoryCount:50,quality:{status:confirmed?'ok':'unconfirmed',independentConfirmation:confirmed,issues:[],warnings:['50 sessions only']}})
+   add('prices',{title:'Stock Analysis · NVDA',date:expectedDay,url:documents.publicPrices,note:confirmed?'שתי סגירות הוצלבו.':'מקור בודד, ללא אימות סופיות.'})
+   if(confirmed)add('confirmation',{title:ref?'Nasdaq':'Yahoo Finance',date:expectedDay,url:ref?urls.confirmation:urls.prices,note:'אימות שתי סגירות בלבד.'})
+   out.limitations=['50 published closes only. Corporate actions not verified. No execution.',confirmed?'Only two recent closes cross-checked.':'Single price source. No finality or trading signals.']
+   priceFinal=confirmed
+  }catch(e){errors.publicPrices=e.message.startsWith('Cannot')?'invalid price source':e.message}
+ }
  out.price_as_of=priceFinal?expectedDay+'T23:00:00.000Z':asOf
  out.limitations.push('Only sources marked refresh were fetched successfully. Archive records are dated context. Price timestamp denotes confirmation cutoff or attempted lookup.')
- out.dataQuality={asOf,expectedDay,requests:Object.keys(urls).length,refreshed,errors,priceFinal,mode:priceFinal?'verified':'historical'}
+ out.dataQuality={asOf,expectedDay,requests,refreshed,errors,priceFinal,mode:priceFinal?'verified':refreshed.includes('prices')?'unconfirmed':'historical'}
  delete out.manifest
  out.manifest=await hash(out)
  return out
