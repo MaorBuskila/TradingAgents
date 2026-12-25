@@ -2,11 +2,13 @@
 
 25.12.2026 · [מקור](https://github.com/TauricResearch/TradingAgents/pulls) · [מאגר](pr-registry.json) · 124 פתוחות כולל טיוטה אחת. 122 ל־main ושתיים ל־0.7.x.
 
-## תור הסקירה
+## תוצאות בדיקת P0 · 25.12.2026
 
-1. לבדוק את #1810 שכבר במעבדה מול תשואה קבועה, כמעט קבועה ותנודתית. לוודא ש־Sharpe אינו מטעה.
-2. להשוות #1686 ו־#1682 על חלון קצר, חלון מלא וחוסרים בממוצעים 20/50/100/200. למנוע שימוש בנתונים עתידיים.
-3. לבדוק #1781 עם שתי מניות באותו סבב ועם חידוש הרצה. לוודא שכל החלטה נשמרת פעם אחת.
+- [#1810](https://github.com/MaorBuskila/TradingAgents/pull/2) · שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. 2/5 baseline, 5/5 patched + 3/3 upstream
+- [#1686 / #1682](https://github.com/MaorBuskila/TradingAgents/pull/3) · חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. 11/11 synthetic indicator tests on Node 22 and 24
+- [#1781](https://github.com/MaorBuskila/TradingAgents/pull/4) · שמירה לפי סימול כבר קיימת. בשחזור יש כפילויות ביומן הגולמי. כלי סינון מבודד בלבד. 3/3 phases: write, restart, replay. 5 rows, 3 IDs. Projection rejects conflicts.
+
+הבדיקות מקומיות. 19 בדיקות Node, שלושה שלבי זיכרון ובדיקת טיפוסים עברו. אין שינוי בפריסה. השלב הבא הוא סקירה עצמאית של הטיוטות ואימות צרכני היומן לפני שילוב.
 
 עד שלושה נושאים במקביל בשלב הראשון. התור הוא המלצה. יש לתאם בעלות ב־planning.md לפני מימוש. לכל משימה ענף נפרד ומבקר עצמאי. אין לשלב לפני בדיקת התאמה למנוע הנעול, רגרסיה מול Maor, עלות, ראיות, בדיקת חידוש הרצה ותיעוד דרך חזרה. שינוי החלטות מחייב בדיקה היסטורית ומבחן קדימה. רק מתאם השילוב רשאי לקדם לענף שילוב בתיאום.
 
@@ -32,16 +34,16 @@ python3 check.py /tmp/upstream-open.json
 
 | PR | דירוג | תחום | מצב מקומי | נימוק | השוואה או זיקה |
 |---|---|---|---|---|---|
-| [#1810](https://github.com/TauricResearch/TradingAgents/pull/1810) | P0 | risk | lab | תשואה קבועה עלולה להפיק Sharpe חריג עקב שגיאת עיגול |  |
+| [#1810](https://github.com/TauricResearch/TradingAgents/pull/1810) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/2) | שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. |  |
 | [#1807](https://github.com/TauricResearch/TradingAgents/pull/1807) | P0 | valuation | triage | כפילות עמיתים מעוותת השוואות שווי, לבדוק לצד #1794 | 1794 |
 | [#1795](https://github.com/TauricResearch/TradingAgents/pull/1795) | P0 | compute | triage | סדרה קבועה עלולה להחזיר מתאם מטעה, להשוות ל־#1791 | 1791 |
 | [#1794](https://github.com/TauricResearch/TradingAgents/pull/1794) | P0 | valuation | triage | הסרת עמיתים כפולים אחרי נרמול סימולים, להשוות ל־#1807 | 1807 |
 | [#1791](https://github.com/TauricResearch/TradingAgents/pull/1791) | P0 | compute | triage | מתאם אינו מוגדר כשסדרה מיושרת קבועה, להשוות ל־#1795 | 1795 |
-| [#1781](https://github.com/TauricResearch/TradingAgents/pull/1781) | P0 | memory | triage | יומן עלול לאבד החלטות כאשר נותחו כמה ניירות יחד |  |
+| [#1781](https://github.com/TauricResearch/TradingAgents/pull/1781) | P0 | memory | [covered_with_caveat](https://github.com/MaorBuskila/TradingAgents/pull/4) | שמירה לפי סימול כבר קיימת. בשחזור יש כפילויות ביומן הגולמי. כלי סינון מבודד בלבד. |  |
 | [#1768](https://github.com/TauricResearch/TradingAgents/pull/1768) | P0 | risk | triage | משקולות תיק עלולות לחרוג מהתקרה או לא להסתכם באחד |  |
 | [#1694](https://github.com/TauricResearch/TradingAgents/pull/1694) | P0 | fundamentals | triage | הבחנה בין תזרים ממונף לתזרים תקני מונעת השוואה מטעה. |  |
-| [#1686](https://github.com/TauricResearch/TradingAgents/pull/1686) | P0 | technical | triage | היסטוריה מלאה וסימון תקופת חימום לממוצעים. להשוות ל־1682. | 1682 |
-| [#1682](https://github.com/TauricResearch/TradingAgents/pull/1682) | P0 | technical | triage | מונע הצגת ממוצע על חלון חסר. חופף ל־1686. | 1686 |
+| [#1686](https://github.com/TauricResearch/TradingAgents/pull/1686) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1682 |
+| [#1682](https://github.com/TauricResearch/TradingAgents/pull/1682) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1686 |
 | [#1664](https://github.com/TauricResearch/TradingAgents/pull/1664) | P0 | fundamentals | triage | בחירת תג ההכנסות הנכון לבנקים בדוחות SEC. |  |
 | [#1661](https://github.com/TauricResearch/TradingAgents/pull/1661) | P0 | fundamentals | triage | מניעת ערבוב בין תקופות שנתיות ורבעוניות ב־Alpha Vantage. |  |
 | [#1638](https://github.com/TauricResearch/TradingAgents/pull/1638) | P0 | risk | triage | סינון מחירי יעד שאינם סופיים לפני הצגה. |  |
