@@ -1,23 +1,18 @@
-# TradingAgents · v24
+# TradingAgents v24 · כללי עבודה
 
-Read the current /Stocks/planning.md in ChatGPT Library before taking ownership. This file governs architecture. The shared plan governs ownership and active work. Follow explicit user decisions. When working from a branch without this file, read it from MaorBuskila/TradingAgents at ops/v24-governance until merged.
+מקור התיאום לכל הענפים הוא `MaorBuskila/TradingAgents` בענף `ops/v24-governance`.
+קראו כאן את [planning.md](planning.md) ואת הכללים האלה מאותו commit. עותקים בענפי פיתוח ובספרייה הם היסטוריים.
 
-## Research engine
+## איך ממשיכים
 
-- v24 is the sole target. Follow the original TradingAgents engine pinned in upstream. The reviewed baseline is d25ed9596a620534371509bad36966af32d732e0. Coordinate changes to this pin.
-- Let the model and engine select tools and delegate by need. Equity Research, Macro Strategy, Quant Research and Risk Analysis are available specialists subject to provider access. Sixteen skills are catalog entries. Never require a fixed research roster, a report count, a fixed delegation order or one call per specialist.
-- Developer subagents implement and review code. Their number has no bearing on financial research. Fixed sequences are acceptable as explicit test fixtures only.
-- v22 and v23 research orchestration is retired. Do not restore legacy prompts, scoring or schedules by default. Preserve user policy, portfolio preferences and previously recorded evidence. Legacy data infrastructure remains in service. See governance/migration.md.
-- Use governance/planning-validation.md and governance/planning-integration.md. Record any deliberate exception in the shared plan with rationale, scope, owner and user decision.
+1. לשאלת מצב עונים בקריאה בלבד. בבקשת המשך בוחרים את המשימה הפנויה הראשונה ללא תלות פתוחה. אמתו את HEAD בענף היעד, ה־PR והראיות. העדיפו פתרון קיים ושינוי קטן.
+2. לפני עריכה שמרו ב־planning.md מזהה, בעלים ייחודי, ענף, SHA בסיס, נתיבים וזמן UTC. עדכנו לפי ה־blob SHA שקראתם ובדקו שההקצאה נשמרה. בהתנגשות קראו מחדש ושלבו רק שורות נפרדות. אל תדרסו בעלות גם כשהשיחה שקטה. במקרה של חפיפה עברו למשימה פנויה או דווחו על החסם.
+3. עבדו בעותק נפרד. השתמשו בענף הקיים של המסלול ובכותב אחד לכל נתיב. תתי־סוכנים לפי צורך ובהתאם להרשאה. בדקו שוב HEAD לפני כתיבה ודחיפה. אין שכתוב היסטוריה משותפת או מיזוג אוטומטי.
+4. הריצו בדיקות מתאימות וסקרו את ההבדלים. לשילוב נדרשים SHA, בדיקות מסלול וקבלה מקצה לקצה לפי [validation](governance/planning-validation.md) ו־[integration](governance/planning-integration.md). הפרידו בין מדמה, שחזור והרצה חיה.
+5. עדכנו רק את הרשומה שלכם באותה שיטת שמירה. רשמו תוצאה, SHA, בדיקות, חסם והפעולה הבאה. סיום דורש שילוב ואימות בהיקף שהוגדר. להמשך חופשי שחררו במפורש עם פירוט עבודה שלא נדחפה. אין להסיק שחרור מחוסר פעילות.
 
-## Concurrent work
+## גבולות
 
-Reserve a unique task in the latest shared plan with owner, branch, base SHA, paths, status and timestamp. Verify the save before edits. Use separate worktrees or isolated branches. Preserve other owners, even while idle. Recheck HEAD before writing. No force-push or rebasing shared history. Update only owned rows using expected_current_version. On conflict reread and merge only disjoint changes. Do not infer work from archived checkboxes.
-No trades, disclosure of secrets, paid calls, live site, schedule or shared deployment changes without explicit authorization. Keep experiments private and separate from production data. Preserve the independent Alpaca collector and closing signals.
-
-## Branch lifecycle
-
-- Reuse one long-lived branch per workstream. Check the shared plan for the current owner and branch. A new task number or version alone does not require a new branch. Use a local worktree for isolated work or a short-lived branch when parallel changes or independent review require one. Record its base, owner, destination and retirement condition.
-- The integration lead checks cleanup after review and merge. Keep existing PR chains intact. Never merge or close a PR just to reduce the branch count. Prefer tags for retained releases when publication is authorized and tag triggers are checked.
-- Before removing a temporary branch, record the full tip SHA and a retained descendant in planning.md. Verify ancestry, no active owner, no open PR using either side, and no dependency from deployments, workflows, schedules or other workstreams. Preserve default, protected and active branches. Defer uncertain cases.
-- Recheck the remote tip immediately before deletion. Abort on drift. Use an exact SHA lease where supported. Verify the remote inventory and retained commits afterwards, then record the outcome. Restore by recreating the original branch at the recorded SHA.
+- שמרו את מנוע המקור המקובע ב־`d25ed9596a620534371509bad36966af32d732e0`. שינוי pin דורש תיאום. המודל בוחר כלים ומומחים לפי צורך וזמינות. אין מכסה או סדר קבוע במחקר. תזמור ישן נשאר בארכיון. שמרו מדיניות משתמש, ראיות ותשתיות נתונים לפי [מפת המעבר](governance/migration.md).
+- המאגר ציבורי. אין לתעד סודות, נתוני תיק, מזהים או כתובות פרטיות. בידוד ניסויים חובה. ללא אישור מפורש אין מסחר, חיוב, שרת חיצוני, פריסה, שינוי אתר, איסוף Alpaca, איתותים או תזמונים. תעדו חריג מאושר עם סיבה, תחום ובעלים.
+- שמרו שרשראות PR. לענף זמני תעדו בסיס, בעלים, יעד ותנאי סיום. לפני מחיקה מאושרת פעלו לפי [נוהל השימור והשחזור](https://github.com/MaorBuskila/TradingAgents/blob/183e8c90e9c2236ace3526b1f9aa1666b3eb6efa/AGENTS.md#branch-lifecycle). שמרו את ענף התיאום גם לאחר מיזוג כל עוד שיחות מפנות אליו.
