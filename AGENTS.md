@@ -14,3 +14,10 @@ Read the current /Stocks/planning.md in ChatGPT Library before taking ownership.
 
 Reserve a unique task in the latest shared plan with owner, branch, base SHA, paths, status and timestamp. Verify the save before edits. Use separate worktrees or isolated branches. Preserve other owners, even while idle. Recheck HEAD before writing. No force-push or rebasing shared history. Update only owned rows using expected_current_version. On conflict reread and merge only disjoint changes. Do not infer work from archived checkboxes.
 No trades, disclosure of secrets, paid calls, live site, schedule or shared deployment changes without explicit authorization. Keep experiments private and separate from production data. Preserve the independent Alpaca collector and closing signals.
+
+## Branch lifecycle
+
+- Reuse one long-lived branch per workstream. Check the shared plan for the current owner and branch. A new task number or version alone does not require a new branch. Use a local worktree for isolated work or a short-lived branch when parallel changes or independent review require one. Record its base, owner, destination and retirement condition.
+- The integration lead checks cleanup after review and merge. Keep existing PR chains intact. Never merge or close a PR just to reduce the branch count. Prefer tags for retained releases when publication is authorized and tag triggers are checked.
+- Before removing a temporary branch, record the full tip SHA and a retained descendant in planning.md. Verify ancestry, no active owner, no open PR using either side, and no dependency from deployments, workflows, schedules or other workstreams. Preserve default, protected and active branches. Defer uncertain cases.
+- Recheck the remote tip immediately before deletion. Abort on drift. Use an exact SHA lease where supported. Verify the remote inventory and retained commits afterwards, then record the outcome. Restore by recreating the original branch at the recorded SHA.
