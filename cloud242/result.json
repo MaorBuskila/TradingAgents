@@ -1,0 +1,30 @@
+{
+  "id": "0054a101-fae4-8325-ad79-d1ae2c378ebb",
+  "recorded_status": "completed",
+  "completed_at": "2026-12-25T17:51:49.008720Z",
+  "mode": "scheduled ChatGPT MCP caller, scripted calc transport; preloaded raw snapshot",
+  "workerSHA256": "160822493a5af968c140c1047365fe6c2dd419ac0906b1320bef424e59f8515d",
+  "metrics": [
+    {
+      "metric": "return",
+      "valuePct": 0.724380370712315,
+      "created": "2026-12-25T17:51:15.527Z"
+    },
+    {
+      "metric": "volume",
+      "valuePct": -42.2280504794341,
+      "created": "2026-12-25T17:51:23.353Z"
+    }
+  ],
+  "observedPerMetric": {
+    "status": "completed",
+    "calls": 2,
+    "evidence": 1,
+    "cached": [
+      false,
+      true
+    ],
+    "separateReadMatched": true
+  },
+  "gate": "Wait"
+}
