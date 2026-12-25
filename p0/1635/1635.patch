@@ -1,0 +1,11 @@
+--- a/src/engine/settlement.ts
++++ b/src/engine/settlement.ts
+@@ -82,7 +82,7 @@
+   const window = calendar.slice(0, sessions + 1);
+   const exitDate = (window.at(-1) as Close).date;
+   const priced = (bar: Close | undefined): bar is Close & { close: number } =>
+-    bar !== undefined && bar.close !== null && bar.close > 0;
++    bar !== undefined && bar.close !== null && Number.isFinite(bar.close) && bar.close > 0;
+   const byDate = new Map(stock.map((bar) => [bar.date, bar]));
+   // A session without a close of the instrument or the benchmark is a gap, waited for and then given
+   // up, whatever its status says; closes that are there but may still change are waited for.
