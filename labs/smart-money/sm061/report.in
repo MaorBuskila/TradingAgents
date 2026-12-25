@@ -1,0 +1,47 @@
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smart Money · SM-006.1</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fa;color:#15263b;max-width:1050px;margin:auto;padding:16px;font:16px/1.6 Arial,sans-serif}header{background:#112943;color:white;padding:22px;border-radius:15px}section{background:white;border-radius:14px;padding:16px;margin:14px 0;border:1px solid #dae4ee}h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(25px,4vw,39px);line-height:1.2}h2{font-size:21px}small,footer{color:#50637a}header small{color:#8ce0ce;letter-spacing:2px}select{max-width:100%;font:inherit;padding:6px;border:1px solid #b0becb;color:#10233c;background:white;border-radius:7px}table{border-collapse:collapse;min-width:100%;font-size:14px;text-align:right}td,th{padding:9px 7px;border-bottom:1px solid #e3e9ef;white-space:nowrap}th{background:#eaf0f6}td:not(:first-child){direction:ltr;text-align:center;font-variant-numeric:tabular-nums}th:not(:first-child){text-align:center}td:first-child{position:sticky;right:0;background:white;white-space:normal;min-width:140px;max-width:240px}tr.ref td{background:#e3f4f2;font-weight:bold}.scroll{overflow:auto}svg{width:100%;direction:ltr}.gain{color:#007560}.loss{color:#b2393b}summary{cursor:pointer;font-weight:bold}a{color:#19557b}
+.neg{color:#b13639}.pos{color:#08735d}input{padding:9px;font:inherit;width:100%;border:1px solid #aac1cd;border-radius:6px}td:first-child{min-width:115px}h2{line-height:1.3}.key{border-right:5px solid #00876e}
+</style><header><small>SMART MONEY / SM-006.1</small><h1>מה נשאר מהיתרון אחרי הגבלת הסיכון?</h1>100 מנהלים · 20 רבעוני דיווח · 3 בינואר 2022 עד 24 בדצמבר 2026</header>
+<section class="key"><h2>הגדלת אחזקה קיימת עברה את המדד בשתי הקבוצות</h2>
+<p>ב־30 המנהלים המקוריים התשואה הייתה 95.5%, וב־70 הנוספים 98.8%. בכל המדגם הירידה המרבית הייתה 23.7%. עם זאת, ב־25.3% מההדמיות היא עברה 30%. חשיפה התחלתית של 70% צמצמה את שיעור החריגה ל־5.1% ואת התשואה ל־68.2%, מול 66.3% במדד.</p>
+<b>אף אחת משבע אסטרטגיות הבסיס לא הראתה יתרון מובהק סטטיסטית.</b></section>
+<section><h2>השוואה לאורך זמן</h2><select id="pick" aria-label="אסטרטגיה"></select><div id="chart"></div>
+<p>שווי השקעה התחלתית של 100 דולר. <b style="color:#00876e">ירוק · בסיס</b> &nbsp; <b style="color:#b56515">כתום · ניהול סיכון</b> &nbsp; <b style="color:#315688">כחול · מדד כולל דיבידנדים</b></p><div id="comparison" class="scroll"></div>
+<small>שיעור חריגה הוא חלקן של הדמיות שבהן הירידה המרבית הייתה גדולה מ־30%. תוצאה היסטורית אינה מבטיחה גבול להפסד עתידי.</small></section>
+<section><h2>שבע אסטרטגיות מול יעד ירידה של 30%</h2><div class="scroll" id="results"></div><p>הטבלה ממוינת לפי תשואה מצטברת. סימון ירוק בעמודת הירידה מציין עמידה היסטורית ביעד. בעמודת ההדמיות ירוק מציין עד 10% חריגות. שארפ מחושב בריבית חסרת סיכון אפס.</p>
+<details><summary>כללי בחירה ועלויות</summary>
+<p>בכל דוח נבחרו עד שלוש האחזקות המנייתיות הגדולות במשקל שווה, או אחזקה אחת בעלת השווי המדווח הגבוה ביותר מבין הכניסות החדשות או ההגדלות. בהגדלה בירידה נדרשה גם ירידת מחיר ברבעון. הסגירה הראשונה אחרי תאריך ההגשה משמשת לביצוע.</p>
+<p>בתיקי הקבוצה נבחרו ניירות עם לפחות שלושה מנהלים שנכנסו או פער של ארבעה מנהלים לפחות בין מגדילים למקטינים. ההחלטה מתקבלת 50 יום אחרי תום הרבעון והביצוע בסגירה הבאה. בגרסה המוגבלת משקל כל נייר עד 20% בכניסה. יתרות ללא בחירה עוקבות אחרי המדד. עלות במניות 0.1% לכל צד.</p>
+<p>בגרסת הסיכון 30% מתחילים במזומן ללא ריבית. ירידה של 20% מפעילה יציאה בסגירה הבאה. אחרי 63 ימי מסחר אפשר לחזור עם 35% חשיפה אם המדד מעל ממוצע 200 והתיק לא ירד ב־28%. עצירה שנייה או ירידה של 28% מובילות ליציאה עד סוף הבדיקה. בגרסת ההגדלה לא הופעלה עצירה.</p></details></section>
+<section><h2>בדיקות רגישות · תשואה מצטברת</h2><div id="stress" class="scroll"></div>
+<p>ללא שלוש הגדולות מחליף את NVDA, AMD ו־GEV במדד. המסנן הטכני דורש סגירה קודמת מעל ממוצע 50 ו־RSI פשוט ל־14 ימים בין 40 ל־70. בעמודה הסקטוריאלית נייר מוחלף בקרן סל ענפית לפי מיפוי נוכחי, ובאין התאמה במדד.</p></section>
+<section><h2>בחירה מחדש של עשרה מנהלים בכל רבעון</h2><p>20 בפברואר 2024 עד 24 בדצמבר 2026 · המדד עלה ב־53.9%. הדירוג מבוסס על שמונה מחזורים קודמים, לפחות ארבעה מהם פעילים. ההשוואה לכלל המנהלים משתמשת באותם מועדי איזון.</p><div id="walk" class="scroll"></div>
+<p>זהו שחזור מתגלגל. התוצאות במדגם המקורי כבר היו ידועות בעת תכנון הבדיקה. הנתונים אינם מבחן עתידי בלתי תלוי.</p></section>
+<section><h2>5,000 הדמיות לכל אסטרטגיה</h2><div id="mc" class="scroll"></div>
+<p>דגימה משותפת של מקטעי 21 ימי מסחר מהתיק ומהמדד. הטווח המרכזי של 95% מוצג בנקודות אחוז של תשואה עודפת מצטברת. ערך p חד־צדדי מחושב תחת הנחת אפס יתרון בצמיחה. סף מובהקות לאחר תיקון לשבע בדיקות הוא 0.0071. הדמיות הסיכון דוגמות את התשואות לאחר הפעלת הכללים ואינן מריצות מחדש פקודות עצירה בכל מסלול.</p></section>
+<section><h2>חיקוי שלוש האחזקות הגדולות</h2><p>79 מנהלים עמדו בסף הכיסוי. 26 מהם עברו את המדד ו־9 גם עמדו ביעד הירידה. אלה תשואות חיקוי, ולא תשואות הקרנות בפועל.</p><input id="search" placeholder="חיפוש מנהל או מזהה SEC" aria-label="חיפוש מנהל"><div class="scroll" id="ranks"></div><small>הדירוג דורש לפחות 12 רבעונים מתומחרים וכיסוי של 80% מהבחירות. 21 מנהלים מוצגים ללא דירוג.</small></section>
+<section><h2>כיסוי ומגבלות</h2><p>2,129 הגשות, כולל תיקונים. ב־539 מתוך 8,584 בחירות מועמדות הוחלפה חשיפה חסרה או חריגה במדד. 442 בחירות נוספות הופרדו בשל שינויי רישום או פיצולים. הבחירות עשויות לחזור במספר אסטרטגיות. נתוני מחיקות וסימולים היסטוריים חלקיים.</p>
+<p>70 המנהלים הנוספים נבחרו לפי דוחות הרבעון האחרון של 2021 שהוגשו בתוך 50 ימים, לפי שווי תיק יורד, עם 15–65 שורות ועד 100 מיליארד דולר מדווחים. לא נדרשה רציפות עתידית בקבוצה זו. עדיין קיימות הטיות מדגם, מיפוי בדיעבד וריכוז בסגנונות מסוימים.</p>
+<footer><a href="https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets">SEC 13F</a> · SEC N-PORT · Yahoo Finance · S&amp;P 500 Total Return</footer></section>
+<script>
+const d=PAYLOAD, el=x=>document.getElementById(x), names={Increase:'הגדלת אחזקה',Dip:'הגדלה בירידה',Top3:'שלוש הגדולות',New:'כניסה חדשה',Joint3:'כניסה משותפת 3+',Net4:'צבירה נטו 4+',Net4Cap:'צבירה בתקרת 20%'};
+const r=Object.fromEntries(d.results.map(a=>[a.name,a])),pct=v=>(+v).toFixed(1)+'%',num=v=>(+v).toFixed(2),dd=v=>'<b class="'+(v>=-30?'pos':'neg')+'">'+pct(v)+'</b>',br=v=>'<b class="'+(v<=.1?'pos':'neg')+'">'+pct(v*100)+'</b>';
+function table(id,cols,rows){el(id).innerHTML='<table><thead><tr>'+cols.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const keys=Object.keys(names).sort((a,b)=>r[b+'_base'].total_pp-r[a+'_base'].total_pp),stats=a=>[pct(a.total_pp),dd(a.dd_pct),num(a.sharpe),br(a.breach)];
+const cols=['תשואה','ירידה מרבית','שארפ','חריגה בהדמיות'];
+table('results',['כלל',...cols,'תשואה בניהול סיכון','ירידה בניהול סיכון','חריגה בניהול סיכון'],keys.map(k=>[names[k],...stats(r[k+'_base']),pct(r[k+'_risk'].total_pp),dd(r[k+'_risk'].dd_pct),br(r[k+'_risk'].breach)]));
+table('stress',['כלל','בסיס','30 מקוריים','70 נוספים','ללא שלוש הגדולות','מסנן טכני','תחליף סקטוריאלי'],keys.map(k=>[names[k],...['base','original','added','strip','technical','sector'].map(a=>pct(r[k+'_'+a].total_pp))]));
+table('walk',['כלל','קבוצה',...cols,'ערך p'],d.holdout.map(a=>[names[a.label],a.group==='all'?'כלל המנהלים':'10 נבחרים',...stats(a),(+a.p).toFixed(3)]));
+table('mc',['כלל','פער מול מדד','גבול תחתון','גבול עליון','ערך p'],keys.map(k=>{let a=r[k+'_base'];return [names[k],num(a.excess_pp),num(a.low),num(a.high),(+a.p).toFixed(4)]}));
+function rank(){let q=el('search').value.toUpperCase();table('ranks',['מנהל','תשואה','ירידה','שארפ','רבעונים','כיסוי'],d.ranks.map((a,i)=>[a,i]).filter(([a])=>(a.name+a.cik).toUpperCase().includes(q)).map(([a,i])=>[(a.grade==='rank'?i+1+'. ':'ללא דירוג · ')+'<bdi>'+a.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</bdi>',pct(a.total_pp),dd(a.dd_pct),num(a.sharpe),a.cycles,a.priced+'/'+a.slots]))}
+el('search').oninput=rank;rank();
+for(let k in names)el('pick').add(new Option(names[k],k));
+function draw(){const k=el('pick').value,z=[k+'_base',k+'_risk','Index'],n=d.daily,m=Math.ceil(Math.max(...z.flatMap(j=>n.map(a=>+a[j])))*2)/2;
+let s='<svg viewBox="0 0 720 235" direction="ltr" aria-label="שווי של 100 דולר">';
+for(let i=0;i<5;i++)s+='<path d="M55 '+(200-45*i)+' h645" stroke="#d4dce5"/><text x="4" y="'+(205-45*i)+'">'+(m*25*i).toFixed(0)+'</text>';
+z.forEach((j,i)=>s+='<polyline fill="none" stroke="'+['#00876e','#b56515','#315688'][i]+'" stroke-width="2" points="'+n.map((a,b)=>[55+b*645/(n.length-1),200-180*a[j]/m].join(',')).join(' ')+'"/>');
+for(let i=0;i<5;i++)s+='<text x="'+(60+i*130)+'" y="226">'+(2022+i)+'</text>';
+el('chart').innerHTML=s+'</svg>';table('comparison',['תיק',...cols],z.map((j,i)=>[['בסיס','ניהול סיכון','S&P 500 TR'][i],...stats(r[j])]))}
+el('pick').onchange=draw;draw()
+</script></html>
