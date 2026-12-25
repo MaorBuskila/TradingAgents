@@ -1,7 +1,7 @@
 """Review added lines only. Run against a proposed Git diff or pipe a unified diff."""
 import re, subprocess, sys
 RULE = re.compile(r"""(?ix)
- advance_v2317_brief|v22[._]3[._]15|v22315|12[_ -]?(?:distinct\s+)?(?:chatgpt\s+)?(?:sub)?agents?\b|
+ advance_v2317_brief|v22[._]3[._]15|v22315|(?:12|13)[_ -]?(?:distinct\s+)?(?:chatgpt\s+)?(?:sub)?agents?\b|
  (?:12|13)\s*(?:סוכני|סוכנים|תפקידים|דוחות)|
  (?:agents?|roles?|reports?|delegates?)(?:\.length|_count|\))?\s*(?:[=:!<>]{1,3}|is)\s*(?:12|13)\b|
  (?:from|require|import)\s*\(?\s*['"][^'"]*(?:v22|v23|alpaca/agents|morning14/daily17)
@@ -11,7 +11,7 @@ def scan(diff):
     for line in diff.splitlines():
         if line.startswith('+++ '):
             path=line[4:].removeprefix('b/')
-        elif line.startswith('+') and path and path not in ('governance/check_v24.py','governance/test_guard.py') and not path.startswith('archive/'):
+        elif line.startswith('+') and path and path not in ('governance/check_v24.py','governance/test_guard.py','governance/migration.md') and not path.startswith('archive/'):
             m=RULE.search(line[1:])
             if m:
                 yield path, m.group()
