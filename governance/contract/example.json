@@ -1,0 +1,90 @@
+{
+  "schema_version": "v24.1",
+  "run_id": "synthetic-run-01",
+  "decision_id": "synthetic-decision-01",
+  "symbol": "DEMO",
+  "as_of": "2026-12-24T21:05:00Z",
+  "status": "completed",
+  "trading_approved": false,
+  "price": {
+    "basis": "raw",
+    "currency": "USD",
+    "final": true,
+    "as_of": "2026-12-23T21:00:00Z"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "price",
+      "source": "Synthetic daily close",
+      "uri": "https://example.invalid/DEMO/2026-12-23",
+      "period_end": "2026-12-23",
+      "published_at": "2026-12-23T21:01:00Z",
+      "retrieved_at": "2026-12-23T21:02:00Z",
+      "freshness": "stale",
+      "summary": "Synthetic unadjusted close of USD 100."
+    },
+    {
+      "id": "e2",
+      "kind": "holdings",
+      "source": "Synthetic 13F filing",
+      "uri": "https://example.invalid/filings/demo-q3",
+      "period_end": "2026-09-30",
+      "published_at": "2026-11-12T15:00:00Z",
+      "retrieved_at": "2026-12-24T20:59:00Z",
+      "freshness": "unknown",
+      "summary": "The fictional manager reported 100 shares at quarter end."
+    }
+  ],
+  "routing": [
+    {
+      "id": "r1",
+      "kind": "tool",
+      "name": "daily_close",
+      "reason": "Determine the last available close in the fixture.",
+      "evidence_ids": [
+        "e1"
+      ],
+      "arguments": {
+        "symbol": "DEMO",
+        "basis": "raw"
+      }
+    },
+    {
+      "id": "r2",
+      "kind": "delegate",
+      "name": "holdings_review",
+      "reason": "Check the lag between disclosure and the reporting period.",
+      "evidence_ids": [
+        "e2"
+      ],
+      "arguments": {
+        "symbol": "DEMO",
+        "period_end": "2026-09-30"
+      }
+    }
+  ],
+  "decision": {
+    "summary": "Synthetic historical review only. The holdings disclosure predates the available closing price.",
+    "evidence_ids": [
+      "e1",
+      "e2"
+    ],
+    "limitations": [
+      "The price is stale and unadjusted.",
+      "Current holdings are unknown. A quarterly filing reports a past position."
+    ]
+  },
+  "usage": {
+    "data_credits": 0,
+    "ai_credits": 0,
+    "requests": 2,
+    "elapsed_ms": 120
+  },
+  "resume": {
+    "revision": 2,
+    "checkpoint_id": "synthetic-checkpoint-02",
+    "idempotency_key": "synthetic-run-01.step-02"
+  },
+  "input_id": "synthetic-DEMO-raw-20261223-v1"
+}
