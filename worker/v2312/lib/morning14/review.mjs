@@ -5,10 +5,10 @@ import {current} from './brief.mjs'
 // Host-supplied, content-addressed release. Raw research is never in source.
 // The owner-private service can register only this exact audited run.
 export const approved='47b9d382f8d5c79f922989d27b9e4df4042a91806e62596aca02825b1b4b52b8'
-const names=['ניתוח טכני','סנטימנט · חסר אימות','חדשות','דוחות כספיים','תרחיש חיובי','תרחיש שלילי','מנהל המחקר','סוחר','סיכון גבוה','סיכון נמוך','סיכון מאוזן','מנהל התיק']
+export const names=['ניתוח טכני','סנטימנט · חסר אימות','חדשות','דוחות כספיים','תרחיש חיובי','תרחיש שלילי','מנהל המחקר','סוחר','סיכון גבוה','סיכון נמוך','סיכון מאוזן','מנהל התיק']
 const fields={recommendation:'דירוג בסימולציה',rationale:'נימוק',strategic_actions:'תנאי הסימולציה',action:'תרחיש',reasoning:'נימוק',rating:'דירוג בסימולציה',executive_summary:'מסקנה',investment_thesis:'תזה',time_horizon:'אופק',price_target:'יעד'}
-function present(value){
-  if(typeof value!=='string')return Object.entries(value).map(([k,v])=>fields[k]+' · '+v).join('\n\n')
+export function present(value){
+  if(typeof value!=='string')return Object.entries(value).map(([k,v])=>(fields[k]??k)+' · '+v).join('\n\n')
   return value.split('\n').filter(s=>!s.startsWith('|---')).map(s=>s.startsWith('|')?s.slice(1,-1).split('|').map(k=>k.trim()).join(' · '):s).join('\n')
 }
 function verify(b,record){
@@ -42,8 +42,11 @@ export async function saveReviewed(db,bytes,now=Date.now()){
   return {day:b.day,covered:b.covered,selected:b.selected,supplied:analysis.reports.length,supported:analysis.supported,digest,gate:b.gate}
 }
 async function load(db,day){
-  const row=await db.prepare('SELECT snapshot FROM ta_morning14 WHERE day=? AND digest=?').bind(day,approved).first()
-  return row?JSON.parse(row.snapshot):null
+  const row=await db.prepare('SELECT snapshot FROM ta_morning14 WHERE day=? AND digest IN (?,\'daily17\')').bind(day,approved).first()
+  if(!row)return null
+  const saved=JSON.parse(row.snapshot)
+  delete saved.provenance
+  return saved
 }
 export async function brief(db,day,now=Date.now()){
   if(day){
@@ -53,11 +56,12 @@ export async function brief(db,day,now=Date.now()){
   const b=await current(db,now)
   if(b.selected){
     const cached=await load(db,b.day)
-    if(cached&&cached.selected===b.selected&&cached.previous===b.previous&&
+    if(cached?.analysis&&cached.selected===b.selected&&cached.previous===b.previous&&
       JSON.stringify(cached.rows)===JSON.stringify(b.rows)&&Date.parse(cached.analysis.observedAt)<=now)
       b.analysis=cached.analysis
   }
-  return b
+  const prior=await db.prepare("SELECT day FROM ta_morning14 WHERE day<? AND digest IN (?, 'daily17') ORDER BY day DESC LIMIT 1").bind(b.day,approved).first()
+  return {...b,archiveDay:prior?.day??null}
 }
 
 // Stock-specific lookup is independent of today's scan result. Only approved,
@@ -65,7 +69,7 @@ export async function brief(db,day,now=Date.now()){
 export async function stockReview(db,symbol,now=Date.now()){
   if(!SYMBOLS.includes(symbol))throw Error('invalid_symbol')
   const row=await db.prepare(
-    "SELECT day,snapshot FROM ta_morning14 WHERE digest=? AND json_extract(snapshot,'$.analysis.symbol')=? ORDER BY day DESC LIMIT 1"
+    "SELECT day,snapshot FROM ta_morning14 WHERE digest IN (?, 'daily17') AND json_extract(snapshot,'$.analysis.symbol')=? ORDER BY day DESC LIMIT 1"
   ).bind(approved,symbol).first()
   if(!row)return null
   const b=JSON.parse(row.snapshot), a=b.analysis

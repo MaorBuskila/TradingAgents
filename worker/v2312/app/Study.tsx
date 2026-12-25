@@ -126,7 +126,7 @@ export default function Study(){
    <Morning14 key={tick} onPick={s=>pick(s)}/>
    <section className="st" aria-busy={state==='loading'}>
    <div className="st-line">
-    <div><bdi className="st-brand">ALPACA SIP　/　v23.16</bdi><h2>כיסוי נתוני השוק</h2></div>
+    <div><bdi className="st-brand">ALPACA SIP　/　v23.17</bdi><h2>כיסוי נתוני השוק</h2></div>
     <button className="ta-save" disabled={state==='loading'} onClick={()=>setTick(v=>v+1)}>רענון</button>
    </div>
    {data&&<div className="st-metrics">

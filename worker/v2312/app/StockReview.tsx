@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react'
 type Report={id:string,label:string,body:string}
 type Review={
   symbol:string,day:string,gate:'Wait',trading_approved:false,
-  analysis:{symbol:string,observedAt:string,supported:number,summary:string,counter:string,trigger:string,note:string,
+  analysis:{rating?:string,symbol:string,observedAt:string,supported:number,summary:string,counter:string,trigger:string,note:string,
     links:{label:string,url:string}[],reports:Report[]}
 }
 const local=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'short',hourCycle:'h23'})
@@ -49,7 +49,7 @@ export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?
   return <section className="sr-card" aria-labelledby="sr-decision">
     <div className="sr-line">
       <h4 id="sr-decision">החלטת מנהל התיק · <bdi>{symbol}</bdi></h4>
-      <strong className="sr-wait">המתנה · Wait</strong>
+      <strong className="sr-wait">{a.rating?`${a.rating} · סימולציה בלבד · Wait`:"המתנה · Wait"}</strong>
     </div>
     <div className="sr-meta">
       <span>מחירי סגירת <bdi>{short(r.day)}</bdi></span>

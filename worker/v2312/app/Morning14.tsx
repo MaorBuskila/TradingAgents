@@ -8,12 +8,12 @@ type Row={
   why:string, trigger:string
 }
 type Review={
-  symbol:string, note:string,supported:number,links:{label:string,url:string}[], summary:string, counter:string, trigger:string, observedAt:string,
+  rating?:string,symbol:string, note:string,supported:number,links:{label:string,url:string}[], summary:string, counter:string, trigger:string, observedAt:string,
   reports:{id:string,label:string,body:string}[]
 }
 type Brief={
   day:string, previous:string, total:number, covered:number, missing:string[], rows:Row[], top:Row[],
-  archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
+  archiveDay?:string,archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
 }
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const change=new Intl.NumberFormat('en-US',{signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2})
@@ -45,10 +45,11 @@ function Pick({symbol,onPick}:{symbol:string,onPick:PickSymbol}){
 function ReviewPanel({a,onPick}:{a:Review,onPick:PickSymbol}){
   return <div className="m14-review">
     <div className="m14-line">
-      <h3><bdi>{a.symbol}</bdi> · המתנה (Wait)</h3>
+      <h3><bdi>{a.symbol}</bdi> · {a.rating?`דירוג בסימולציה · ${a.rating}`:"המתנה (Wait)"}</h3>
       <span>{a.reports.length} דוחות מחקר</span>
     </div>
     <p>{a.summary}</p>
+    {a.rating&&<p>{a.note}</p>}
     <button type="button" className="ta-save m14-full" onClick={()=>onPick(a.symbol)}>מחקר המניה ודוח הסוכנים המלא</button>
   </div>
 }
@@ -106,7 +107,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
   return <section dir="rtl" className="m14" aria-labelledby="m14-title">
     <div className="m14-banner">
       <div>
-        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.14</bdi></div>
+        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.17</bdi></div>
         <h1 id="m14-title">תדריך הבוקר</h1>
         {validDate(b.day)&&validDate(b.previous)&&<div>סגירת <time dateTime={b.day}>{date(b.day)}</time> מול <time dateTime={b.previous}>{date(b.previous)}</time></div>}
       </div>
@@ -137,7 +138,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
         </details>
       </div>
     </>}
-    <div className="m14-history">{b.archived?<a href="/">חזרה לסריקה העדכנית</a>:<a href="/?brief=2026-12-23">תדריך שמור · 23.12.2026</a>}</div>
+    <div className="m14-history">{b.archived?<a href="/">חזרה לסריקה העדכנית</a>:b.archiveDay&&<a href={"/?brief="+b.archiveDay}>התדריך הקודם · {date(b.archiveDay)}</a>}</div>
     <AllRows b={b} onPick={onPick}/>
   </section>
 }

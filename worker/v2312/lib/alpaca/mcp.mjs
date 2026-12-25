@@ -1,3 +1,5 @@
+import {advance} from '../morning14/daily17.mjs'
+const daily17='advance_v2317_brief'
 // Sites verifies private Site access. Only an identified Site caller may read
 // the development ledger, request a session check or prepare research inputs.
 import { panel } from './ledger.mjs'
@@ -43,6 +45,9 @@ const tools = [
     inputSchema:{...schema,properties:{symbol:ticker,role,prior,priceId},required:['symbol','role','priceId']},annotations:readOnly},
   {name:run13,description:'On-demand, collect free research for one fixed stock in private Dev only. Separate from price study. Does not schedule further work, trade, or accept dates.',
     inputSchema:{...schema,properties:{symbol:ticker},required:['symbol']},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
+  {name:daily17,description:'Private Dev morning brief. Call with no arguments to start or resume. For each role pass key, role ID, actual worker ID and reportJson (JSON-encoded string or schema object). Saves one checkpoint. No orders.',
+    inputSchema:{...schema,properties:{key:{type:'string'},role,worker:{type:'string'},reportJson:{type:'string'}}},
+    annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
 ]
 const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' }
 const json = obj => Response.json(obj,{headers})
@@ -65,6 +70,8 @@ function errorCode(code) {
 }
 function validArguments(name, args={}) {
   if (!record(args)) return false
+  if(name===daily17)return Object.keys(args).length===0||(Object.keys(args).length===4&&
+    ['key','role','worker','reportJson'].every(k=>typeof args[k]==='string')&&ROLES.includes(args.role))
   if ([read,check,statusTool,collectTool,panel13].includes(name)) return Object.keys(args).length===0
   if (!SYMBOLS.includes(args.symbol)) return false
   if ([inputsTool,agent13,run13].includes(name)) return Object.keys(args).length===1
@@ -123,6 +130,10 @@ export async function handleMcp(request,env) {
   const run = params.name === check
   try {
     // A scheduled call never forwards the RPC body to the clock or transport.
+    if(params.name===daily17){
+      const a=params.arguments??{}
+      return output(id,await advance(env,a.role?{key:a.key,worker:a.worker,role:a.role,report:JSON.parse(a.reportJson)}:{}))
+    }
     if (params.name===panel13) return output(id,await coverage(env))
     if (params.name===agent13) return output(id,await bundle13(env,symbol))
     if (params.name===single13) return output(id,await role13(env,symbol,role,prior,priceId))
