@@ -1,0 +1,46 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Money | Q3 2026</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:980px;padding:20px 14px 60px;background:#0b1421;color:#eef5ff;font:16px/1.6 Arial,sans-serif}
+header{color:#76d8cc;letter-spacing:2px;font-size:13px}h1{line-height:1.2;font-size:clamp(27px,5vw,42px);margin:14px 0}p,small,footer{color:#b6c7da}
+aside,details{background:#132238;border:1px solid #263952;border-radius:12px;padding:14px;margin:10px 0}aside{border-right:4px solid #64dfbe}
+button,input{font:inherit;background:#14263d;color:inherit;border:1px solid #355072;padding:7px 11px;border-radius:9px;margin:3px 0;cursor:pointer}input{width:100%;margin:12px 0}
+button[aria-pressed=true]{background:#9aebdc;color:#092334}summary{cursor:pointer}summary b{overflow-wrap:anywhere}summary span{float:left;font-weight:bold;font-size:20px}
+.pos,a{color:#7ee6c1}.neg{color:#ffab9a}a{text-underline-offset:3px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 2px;text-align:right;border-bottom:1px solid #2b405a}td:first-child{max-width:36%;overflow-wrap:anywhere}td:not(:first-child){direction:ltr}.scroll{overflow:auto}footer{font-size:14px}#list small{display:block}nav{margin-top:14px}
+</style>
+<header dir="ltr">SMART MONEY / 13F &nbsp; · &nbsp; Q3 2026</header>
+<h1>איפה גדלו האחזקות המוסדיות?</h1>
+<p>30 ביוני מול 30 בספטמבר 2026 · דיווחים עד 25 בדצמבר · 26 מתוך 30 מנהלים · 890 ניירות בני השוואה</p>
+<aside><b>Meta מובילה עם פער של 7 מנהלים.</b> 12 הגדילו ו־5 הקטינו. במיקרוסופט 3 מנהלים נכנסו לראשונה בהשוואה לרבעון הקודם, אבל בסך הכול 5 הגדילו ו־5 הקטינו. באלפבית A נרשם הפער השלילי הגדול ביותר, 3 מול 11.</aside>
+<p>המספר משמאל הוא מספר המנהלים שהגדילו פחות מספר המנהלים שהקטינו. כל מנהל נספר פעם אחת לנייר, גם בשינוי קטן. כניסות נכללות בהגדלות ויציאות בהקטנות. לחצו על נייר לפירוט הכמויות ולדיווחי המקור.</p>
+<nav id="tabs"></nav><input type="search" id="search" placeholder="חיפוש בכל הקבוצות לפי שם חברה, מזהה או מנהל" aria-label="חיפוש">
+<small id="count"></small><section id="list"></section>
+<footer><h3>איך לקרוא את הנתונים</h3>
+ההשוואה מבוססת על כמות מדווחת לפי נייר, כולל תעודות פיקדון. סדרות מניה שונות נספרות בנפרד. אפס מציין שאין שורה תואמת בדוח המסונן. אי אפשר להסיק ממנו לבדו על מכירה מלאה, על מועד עסקה או על סכום שזרם לשוק. אין כאן מידע מלא על שורטים, גידור או אחזקות נוכחיות.
+<p>Farallon הוחרגה בגלל מידע חסוי. Altimeter, Duquesne ו־Himalaya הוחרגו בגלל אי־התאמות בסכומים. 36 ניירות הופיעו ברשימה רשמית אחת בלבד ו־4 נוספים הופרדו בגלל פיצולים. בדיקת אירועי החברה חלקית. סדר השובר שוויון הוא מספר המנהלים בכיוון המדורג ואז המזהה בסדר עולה. בכניסות משותפות נדרשים לפחות שני מנהלים, ובשוויון הפער נטו קודם למזהה.</p>
+<a href="https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets">ארכיוני SEC</a> · <a href="https://www.sec.gov/files/investment/13flist2026q2.pdf">רשימת Q2</a> · <a href="https://www.sec.gov/files/investment/13flist2026q3.pdf">רשימת Q3</a></footer>
+<script>
+const [managers,docs,rows,groups]=DATA_HERE;
+const byId=Object.fromEntries(rows.map(r=>[r.code,r]));
+const labels=['20 הגדלות','20 הקטנות','21 כניסות משותפות','4 רישומים חדשים משותפים','כל הניירות','חריגים'];
+const reasons={only_q2:'ברשימת Q2 בלבד',only_q3:'ברשימת Q3 בלבד',split_review:'בדיקת פיצול'};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let active=0;
+function cell(c,i,n){return docs[c][i].map(a=>'<a target="_blank" rel="noopener" href="https://www.sec.gov/Archives/edgar/data/'+Number(c)+'/'+a.replaceAll('-','')+'/'+a+'-index.htm">'+n.toLocaleString('en-US')+'</a>').join(' ')}
+function render(){
+ const q=$('search').value.trim().toUpperCase();
+ const selected=q?rows.filter(r=>[r.code,r.label,r.name,...Object.keys(r.pairs).map(c=>managers[c])].join(' ').toUpperCase().includes(q)):active<4?groups[active].map(k=>byId[k]):rows.filter(r=>Boolean(r.reason)===(active===5));
+ $('count').textContent=selected.length+' ניירות · '+(q?'חיפוש בכל הקבוצות':labels[active]);
+ Array.from($('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',!q&&i===active));
+ $('list').innerHTML=selected.map((r,i)=>{
+ let net=r.reason?'—':(r.net>0?'+':'')+r.net;
+ let s='<details><summary><span dir="ltr" class="'+(r.net>0?'pos':r.net<0?'neg':'')+'">'+net+'</span>'+ (i+1)+'. <b dir="ltr">'+esc(r.label||r.name)+'</b><small>'+esc(r.name)+' · '+r.code+'</small>';
+ s+='<small>'+(r.reason?'מחוץ לדירוג · '+reasons[r.reason]+' · ':'')+'הגדילו '+r.up+' · הקטינו '+r.down+' · כניסות '+r.new+' · יציאות '+r.exits+'</small></summary>';
+ s+='<div class="scroll"><table><tr><th>מנהל</th><th>Q2</th><th>Q3</th><th>שינוי</th></tr>';
+ for(const [c,[a,b]] of Object.entries(r.pairs))s+='<tr><td>'+esc(managers[c])+'</td><td>'+cell(c,0,a)+'</td><td>'+cell(c,1,b)+'</td><td>'+(b-a).toLocaleString('en-US')+'</td></tr>';
+ return s+'</table></div></details>'}).join('');
+}
+labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>{active=i;$('search').value='';render()};$('tabs').append(b)});
+$('search').oninput=render;render()
+</script></html>

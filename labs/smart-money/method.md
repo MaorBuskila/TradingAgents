@@ -1,0 +1,13 @@
+# SM-005 | Method and limits
+
+Run `python -B -m unittest` and `python -B report.py /tmp/Smart-Money-Q3-2026.html` from this directory. The HTML is a fixed Q3 2026 report, including editorial text for this snapshot only.
+
+Inputs are the frozen [SEC cohort](SM-004.md) at 72980d03. Review 73 filings across 66 manager-quarters without changing source records. For this comparison exclude both quarters of Farallon (Q3 confidential omissions), Altimeter (Q3 value delta −344388), Duquesne (Q2 −4 and Q3 +1), Himalaya (Q2 +1). Avoid guessing rounding or correcting units. Blank confidentiality flags are unknown. Apply amendments through Dec 25, 2026 before comparing. The only amendment in scope is a Farallon addition. No retained pair has an amendment. This retrospective view is unsuitable for backtesting before the cutoff.
+
+Aggregate positive share amounts by CIK, security and quarter. Include ordinary shares and depositary receipts via class filters, exclude options, principal amounts, warrants, units and identified funds. No dollar weighting. Count each reporting manager once per security, including small changes. No row means zero reported shares, not proof of a full sale. Different share classes remain separate. Reporting groups can overlap and the sample has survivorship bias.
+
+Compare [Q2](https://www.sec.gov/files/investment/13flist2026q2.pdf) and [Q3](https://www.sec.gov/files/investment/13flist2026q3.pdf) SEC universes. Convert each via pdftotext -layout then run `python -B universe.py q2.txt q3.txt` to reproduce exceptions.txt. Omit deleted records. Of 930 candidates, 22 appeared only in Q2 and 14 only in Q3. New list status does not establish a first investment in the company.
+
+Separately quarantine four possible split distortions without estimating ratios. See [Rush](https://www.sec.gov/Archives/edgar/data/1012019/000143774926026588/rusha20260630_10q.htm), [CrowdStrike](https://www.sec.gov/Archives/edgar/data/1535527/000153552726000022/crwd-20260603.htm), [IES](https://www.sec.gov/Archives/edgar/data/1048268/000104826826000175/iesc-20260930.htm) and [Mueller](https://www.sec.gov/Archives/edgar/data/89439/000008943926000025/ex-99_16302026stocksplit.htm). Event review is partial. Eligibility does not certify that every remaining change reflects a trade.
+
+Sort by net increases less decreases, then directional count, then ascending CUSIP. The 20th increase is tied at +2. Shared entries require two or more transitions from absent to present and rank by entry count, net breadth and CUSIP. Excluded rows in breadth.tsv are diagnostics only. The HTML links quantities to original SEC filing pages. No engine calls, live trading, automation or deployment.
