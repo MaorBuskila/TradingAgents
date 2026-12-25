@@ -1,0 +1,9 @@
+{
+  "extends": "../upstream/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "typeRoots": ["../upstream/node_modules/@types"],
+    "noEmit": true
+  },
+  "include": ["host-client.mts"]
+}
