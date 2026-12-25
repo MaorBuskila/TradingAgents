@@ -2,6 +2,10 @@
 
 25.12.2026 · [מקור](https://github.com/TauricResearch/TradingAgents/pulls) · [מאגר](pr-registry.json) · 124 פתוחות כולל טיוטה אחת. 122 ל־main ושתיים ל־0.7.x.
 
+## P027 · השוואה מול המנוע המקורי
+
+[דוח ותוצאות](https://github.com/MaorBuskila/TradingAgents/tree/f0bfed99fc9f884a6b25adf9143a1e478121a69c/integration/p027) · 31 בדיקות עברו בכל גרסה. מתוך 14 תרחישים, 9 זהים ו־5 שינויים צפויים. נבדקו כל 16 הצעות P0. אימות ספק מול דיווחי בנקים נותר פתוח. הרצה מקומית בלבד ללא פריסה.
+
 ## P026 · שילוב מבודד v24.3.2
 
 [טיוטה 10](https://github.com/MaorBuskila/TradingAgents/pull/10) · [ביקורת ותסריטי שחזור](https://github.com/MaorBuskila/TradingAgents/tree/a074aa4d14c926e6962d84ac0163911c95999e3e/integration/p026)
@@ -59,11 +63,11 @@ python3 check.py /tmp/upstream-open.json
 | [#1686](https://github.com/TauricResearch/TradingAgents/pull/1686) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1682 |
 | [#1682](https://github.com/TauricResearch/TradingAgents/pull/1682) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1686 |
 | [#1664](https://github.com/TauricResearch/TradingAgents/pull/1664) | P0 | fundamentals | [provider_unverified](https://github.com/MaorBuskila/TradingAgents/pull/10) | ספק מרוחק בוחר תגי הכנסה. טרם אומת מול דיווח בנק. |  |
-| [#1661](https://github.com/TauricResearch/TradingAgents/pull/1661) | P0 | fundamentals | triage | מניעת ערבוב בין תקופות שנתיות ורבעוניות ב־Alpha Vantage. |  |
-| [#1638](https://github.com/TauricResearch/TradingAgents/pull/1638) | P0 | risk | triage | סינון מחירי יעד שאינם סופיים לפני הצגה. |  |
-| [#1635](https://github.com/TauricResearch/TradingAgents/pull/1635) | P0 | backtest | triage | סינון מחירי סגירה אינסופיים לפני חישוב תשואה. |  |
+| [#1661](https://github.com/TauricResearch/TradingAgents/pull/1661) | P0 | fundamentals | [covered](https://github.com/MaorBuskila/TradingAgents/pull/10) | הפרדה בין דוחות שנתיים ורבעוניים אומתה בספק מדומה. |  |
+| [#1638](https://github.com/TauricResearch/TradingAgents/pull/1638) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | הסרת מחירי יעד לא סופיים עם הסבר. |  |
+| [#1635](https://github.com/TauricResearch/TradingAgents/pull/1635) | P0 | backtest | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | מחיר לא סופי מסומן כחסר בלי להזיז תאריכים. |  |
 | [#1504](https://github.com/TauricResearch/TradingAgents/pull/1504) | P0 | data | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | סימון שורות ללא סגירה ללא הנחת חג. |  |
-| [#1479](https://github.com/TauricResearch/TradingAgents/pull/1479) | P0 | backtest | triage | מניעת אובדן תוצאות היסטוריות בעת קיצוץ היומן. |  |
+| [#1479](https://github.com/TauricResearch/TradingAgents/pull/1479) | P0 | backtest | [covered](https://github.com/MaorBuskila/TradingAgents/pull/10) | היומן המלא נשמר. מגבלת התצוגה והחידוש הודמו. |  |
 | [#1806](https://github.com/TauricResearch/TradingAgents/pull/1806) | P1 | engine | triage | כלי עדכון התוכנית חסר ללא תתי־סוכנים, חלופה ל־#1805 | 1805 |
 | [#1805](https://github.com/TauricResearch/TradingAgents/pull/1805) | P1 | engine | triage | התאמת כלי התכנון להוראות המודל, חלופה ל־#1806 | 1806 |
 | [#1801](https://github.com/TauricResearch/TradingAgents/pull/1801) | P1 | security | triage | עדכון אבטחה לתלות עקיפה, לבדוק תחולה מול #1789 | 1789 |
