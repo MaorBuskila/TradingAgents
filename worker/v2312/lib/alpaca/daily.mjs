@@ -134,7 +134,7 @@ async function capture(env, window, clock, get) {
   return {day,phase,status:state,attempt,received,requests,error,captured,retryAt:retry?iso(due):null}
 }
 
-export async function tick(env, {clock=Date.now, get=fetchDaily}={}) {
+export async function tick(env, {clock=Date.now, get=fetchDaily, dailyOnly=false}={}) {
   const now = clock()
   const {day} = local(now)
   const jobs = []
@@ -142,6 +142,7 @@ export async function tick(env, {clock=Date.now, get=fetchDaily}={}) {
   if (!env?.DB) return {...response,status:'storage_unavailable'}
   if (day > last) return {...response,status:'calendar_unavailable'}
   for (const w of active(now)) {
+    if (dailyOnly && w.phase!=='late') continue
     try {
       const job = await capture(env,w,clock,get)
       response.requests += job.requests

@@ -10,7 +10,7 @@ export function eligible(now) {
   const upper=Math.min(now,Date.parse('2027-12-31'))
   for(let d=Date.parse(DAYS[0]);d<=upper;d+=86400000){
     const date=new Date(d).toISOString().slice(0,10)
-    const window=windowOf(date,'early')
+    const window=windowOf(date,date===DAYS[0]?'early':'late')
     if(window && window.start<=now)days.push(date)
   }
   return days
@@ -43,31 +43,21 @@ export function project(history,samples,now,checks={}) {
       for(const [s,b] of Object.entries(bars||{})){
         if(!base[s])continue
         const key=day+'/'+s
-        const list=records.get(key)??[]
-        records.set(key,list)
-        try{list.push({stamp,b:barFor(day,b)})}catch{list.push({stamp,b:null})}
+        if(records.get(key)?.stamp>=stamp)continue
+        try{records.set(key,{stamp,b:barFor(day,b)})}catch{records.set(key,{stamp,b:null})}
       }
     }
   }
 
   for(const symbol of Object.keys(base)){
-    const issues=[], revisions=[], warnings=[]
+    const issues=[], warnings=[]
     for(const day of days.slice(2)){
-      const list=records.get(day+'/'+symbol)?.sort((a,b)=>b.stamp-a.stamp)
-      const latest=list?.[0], prior=list?.[1]
+      const latest=records.get(day+'/'+symbol)
       if(!latest?.b){
-        issues.push({day,reason:list?'invalid_bar':'missing_session'})
+        issues.push({day,reason:latest?'invalid_bar':'missing_session'})
         continue
       }
       const bar=latest.b
-      if(prior?.b){
-        const changed=['open','high','low','close','volume'].filter(k=>bar[k]!==prior.b[k])
-        if(changed.length) revisions.push({day,changed})
-        if(changed.some(k=>latest.stamp===prior.stamp ||
-          Math.abs(bar[k]-prior.b[k]) >= prior.b[k]*(k==='volume'?0.10:0.0025))){
-          issues.push({day,reason:changed.length===1&&changed[0]==='volume'?'volume_revision':'material_revision'})
-        }
-      }
       const prev=base[symbol].at(-1)
       const average=base[symbol].slice(-20).reduce((sum,b)=>sum+b.volume,0)/20
       if(bar.volume>10*average || bar.volume<average/20)
@@ -77,7 +67,7 @@ export function project(history,samples,now,checks={}) {
       base[symbol].push(bar)
     }
     base[symbol]=base[symbol].slice(-500)
-    checks[symbol]={volumeOnly:issues.length>0&&issues.every(i=>i.reason==='volume_revision'),issues,revisions,warnings,status:issues.length?'review':'ok',independentConfirmation:false}
+    checks[symbol]={issues,warnings,status:issues.length?'review':'ok',independentConfirmation:false}
   }
   return base
 }

@@ -7,16 +7,13 @@ import Research13 from './Research13'
 import {useEffect,useState} from 'react'
 
 type Bar={day:string,open:number,high:number,low:number,close:number,volume:number}
-type Session={day:string,early:number|null,late:number|null,next:number|null,observed:number,onTime:number,corrected:number,deadlineElapsed:boolean,notTimely:string[],missingWindows?:string[],closed?:boolean,issues?:unknown[]}
 type StudyData={
   symbols:string[]
   history:{counts:Record<string,number>,complete:number,total:number,first:string|null,last:string|null}
-  study:{days:Session[],observed:number,onTime:number,total:number,target:number,metTarget:boolean|null}
-  quality?:{issues:{day:string,reason:string}[],revisions:unknown[],warnings:{day:string}[]}
+  quality?:{issues:{day:string,reason:string}[],warnings:{day:string}[]}
   packet:{symbol:string,day:string,barCount:number,indicators:Record<string,number|null>,roles:{id:string}[],gate:string}|null
   audit?:{symbol:string,day:string,completed:number,conclusion:string}|null
   review?:{outputs:Record<string,string|Record<string,string>>,supported:number}|null
-  chartOnly?:Omit<Bar,"volume">[]
   bars:Bar[]
 }
 const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:2,minimumFractionDigits:2})
@@ -82,23 +79,6 @@ function Chart({bars,symbol}:{bars:Omit<Bar,"volume">[],symbol:string}){
  </div>
 }
 
-function Timeline({study:s}:{study:StudyData['study']}){
- return <details className="st-time">
-  <summary><b>ניסוי יציבות · 10 ימי מסחר</b><span>בזמן <bdi>{s.onTime} / {s.total}</bdi> · יעד {s.target}</span></summary>
-  <p>כל מניה נספרת פעם ביום. נר שנקלט עד 05:00 בישראל למחרת נספר בזמן. מקף מציין חלון שלא נמדד.</p>
-  <table><thead><tr>{['יום','מוקדם','מאוחר','חוזר','בזמן','תיקונים'].map(h=><th key={h}>{h}</th>)}</tr></thead>
-   <tbody>{s.days.map(d=><tr key={d.day}>
-    <td><bdi>{day(d.day).slice(0,5)}</bdi>{!!d.missingWindows?.length&&' *'}</td>
-    {[d.early,d.late,d.next].map((v,i)=><td key={i}>{v??'—'}</td>)}
-    <td>{!d.deadlineElapsed&&d.early===null&&d.late===null?'—':d.onTime}</td><td>{d.observed?d.corrected:'—'}</td>
-   </tr>)}</tbody>
-  </table>
-  <p>יעד זמינות של 99% · {s.metTarget===null?'עדיין אין תוצאה סופית':s.metTarget?'היעד הושג':'היעד לא הושג'}</p>
-  {s.days.filter(d=>d.notTimely?.length).map(d=><p key={d.day}><bdi>{day(d.day)}</bdi> · לא התקבלו במועד · <bdi>{d.notTimely.join(', ')}</bdi></p>)}
-  {s.days.some(d=>d.missingWindows?.length)&&<p>* חלון מדידה חלף ללא דגימה.</p>}
- </details>
-}
-
 export default function Study(){
  const [symbol,setSymbol]=useState('NVDA')
  const [data,setData]=useState<StudyData|null>(null)
@@ -130,7 +110,7 @@ export default function Study(){
    fetch('/api/study?symbol='+encodeURIComponent(symbol),{cache:'no-store',signal:ctl.signal}).then(async response=>{
      if(!response.ok)throw Error()
      const result:StudyData=await response.json()
-     if(!result.history||!result.study||!Array.isArray(result.study.days)||!Array.isArray(result.symbols)||!result.symbols.includes(symbol)||
+     if(!result.history||!Array.isArray(result.symbols)||!result.symbols.includes(symbol)||
        !Array.isArray(result.bars)||result.bars.some((b,i)=>!Number.isFinite(b.close)||!/^\d{4}-\d\d-\d\d$/.test(b.day)||(i>0&&b.day<=result.bars[i-1].day))||
        (result.packet&&result.packet.symbol!==symbol))throw Error()
      if(current){setData(result);setState('ready')}
@@ -151,7 +131,7 @@ export default function Study(){
    </div>
    {data&&<div className="st-metrics">
      <div><span>היסטוריה</span><strong><bdi>{data.history.total.toLocaleString('en-US')}</bdi></strong><small>{data.history.complete} מניות עם 500 נרות</small></div>
-     <div><span>מדידות בניסוי</span><strong><bdi>{data.study.observed} / {data.study.total}</bdi></strong><small>{data.study.days.filter(v=>v.closed).length} ימי מסחר שחלון המעקב שלהם הסתיים</small></div>
+     <div><span>איסוף יומי</span><strong><bdi>20:40</bdi></strong><small>שעון ניו יורק · בימי מסחר</small></div>
      <div><span>סוכנים מחוברים</span><strong><bdi>{p?.roles?.length??0} / 12</bdi></strong><small>{audit?<><bdi>{audit.symbol}</bdi> · {audit.completed} השלימו</>:'טרם תועדה הרצה'}</small></div>
    </div>}
    <div id="ta-chart" tabIndex={-1} className="st-surface" aria-label={'מחקר מניה · '+symbol}>
@@ -164,9 +144,8 @@ export default function Study(){
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
      <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
-     {state==='ready'&&data?.chartOnly?.length===500?<><p role="status">מחירי הסגירה זמינים. המחזור השתנה בין קריאות ב־10% לפחות. המחקר ממתין לקריאה חוזרת.</p>
-       <Chart key={symbol} bars={data.chartOnly} symbol={symbol}/></>:!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
-       <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='material_revision'?'שינוי מהותי בין קריאות':i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
+     {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
+       <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
        :'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>
        {data.quality?.warnings.some(w=>w.day===last?.day)&&<p>מחזור חריג ביחס ל־20 ימי המסחר הקודמים. כדאי לבדוק את נתוני המחזור.</p>}
        <Chart key={symbol} bars={data.bars} symbol={symbol}/>
@@ -186,7 +165,7 @@ export default function Study(){
      </>}
    </div>
    <Research13 symbol={symbol}/>
-   {data&&<Timeline study={data.study}/>}
+
  </section>
  </>
 }

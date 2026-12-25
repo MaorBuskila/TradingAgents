@@ -21,13 +21,6 @@ export function describe(result) {
 export async function current(db,now=Date.now()) {
   const {pair,bySymbol,checks}=await snapshot(db,now)
   const review=Object.keys(checks).filter(s=>checks[s].status==='review')
-  const priceOnly={}
-  for(const s of review){
-    if(checks[s].volumeOnly){
-      const close=bySymbol[s].at(-1).close,prevClose=bySymbol[s].at(-2).close
-      priceOnly[s]={close,prevClose,pct:(close-prevClose)*100/prevClose}
-    }
-    delete bySymbol[s]
-  }
-  return {...describe(scan(bySymbol,pair)),review,checks,priceOnly}
+  for(const s of review)delete bySymbol[s]
+  return {...describe(scan(bySymbol,pair)),review,checks}
 }

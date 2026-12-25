@@ -162,7 +162,7 @@ test('stored history provides the 12-role evidence graph without calling Alpaca'
   t.mock.method(globalThis,'fetch',()=>assert.fail('unexpected HTTP'))
   const summary=unpack(await send(env,call(progress)))
   assert.equal(summary.history.complete,1)
-  assert.equal(summary.study.observed,0)
+  assert.equal(summary.mode,'daily')
   const packet=unpack(await send(env,call(inputs,{symbol:'NVDA'})))
   assert.equal(packet.barCount,500)
   assert.equal(packet.roles.length,12)
@@ -187,29 +187,40 @@ test('invalid dependencies or missing history return controlled errors',async t=
 })
 test('scheduled collection takes actual runtime clock, no caller overrides, one write with readback',async t=>{
   const env=studyEnv(t)
-  t.mock.method(Date,'now',()=>Date.parse('2026-12-24T18:40:00.000Z'))
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-25T01:40:00.000Z'))
   let calls=0
   t.mock.method(globalThis,'fetch',async()=>{
     calls++
     const bar={o:10,c:11,h:11.1,l:9,v:8,t:'2026-12-24T05:00:00Z'}
     return Response.json({bars:Object.fromEntries(SYMBOLS.map(sym=>[sym,[bar]]))})
   })
-  unpack(await send(env,call(collect)))
+  const run=unpack(await send(env,call(collect)))
   const progressReport=unpack(await send(env,call(progress)))
-  assert.equal(progressReport.study.observed,50)
-  assert.equal(progressReport.study.onTime,50)
+  assert.equal(progressReport.mode,'daily')
+  assert.deepEqual(run.jobs.map(j=>[j.phase,j.received]),[['late',50]])
   const packet=unpack(await send(env,call(inputs,{symbol:'NVDA'})))
   assert.equal(packet.day,'2026-12-24')
   unpack(await send(env,call(collect)))
   assert.equal(calls,1)
 })
 
-test('a denied scheduled response retains the study, with no upstream error body',async t=>{
+test('a denied scheduled response returns an error, with no upstream error body',async t=>{
   const env=studyEnv(t)
-  t.mock.method(Date,'now',()=>Date.parse('2026-12-24T18:40:00.000Z'))
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-25T01:40:00.000Z'))
   t.mock.method(globalThis,'fetch',async()=>new Response(secret,{status:403}))
   const response=unpack(await send(env,call(collect)),true)
   assert.equal(response.error,'access_denied')
-  assert.equal(response.study.observed,0)
+  assert.equal(response.study,undefined)
   assert.equal(response.jobs[0].status,'failed')
+})
+
+test('daily collection ignores early and next-morning trial slots',async t=>{
+  const env=studyEnv(t)
+  let now
+  t.mock.method(Date,'now',()=>now)
+  t.mock.method(globalThis,'fetch',()=>assert.fail('unexpected fetch'))
+  for(const stamp of ['2026-12-24T18:40Z','2026-12-28T14:40Z','2026-12-28T21:40Z']){
+    now=Date.parse(stamp)
+    assert.deepEqual(unpack(await send(env,call(collect))).jobs,[])
+  }
 })

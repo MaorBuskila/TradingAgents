@@ -21,9 +21,9 @@ test('earliest collection window, holiday, weekend, regular close and DST',()=>{
  assert.equal(sessions(clock('2026-12-24T18:29')).day,'2026-12-23')
  assert.equal(sessions(clock('2026-12-24T18:30')).day,day)
  assert.equal(sessions(clock('2026-12-27T22:00')).day,day)
- assert.deepEqual(sessions(clock('2026-12-28T21:30')),{day:'2026-12-28',previous:day})
- assert.equal(sessions(clock('2027-03-15T20:29')).day,'2027-03-12')
- assert.equal(sessions(clock('2027-03-15T20:30')).day,'2027-03-15')
+ assert.deepEqual(sessions(clock('2026-12-29T01:15')),{day:'2026-12-28',previous:day})
+ assert.equal(sessions(clock('2027-03-16T00:14')).day,'2027-03-12')
+ assert.equal(sessions(clock('2027-03-16T00:15')).day,'2027-03-15')
  assert.throws(()=>sessions(clock('2028-02-05T22:00')))
 })
 test('latest valid correction wins, ignoring early, future or failed attempts',()=>{
@@ -46,7 +46,7 @@ test('partial day is distinct from stale or missing data, no writes or inherited
  assert.equal(partial.trading_approved,false);assert.equal(partial.gate,'Wait')
  assert.equal((await current(readonly([]),early)).covered,0)
  assert.equal((await current(readonly(samples([trial('18:40',107)])),early)).covered,0)
- assert.equal((await current(readonly(samples([trial('18:40',104)])),clock('2026-12-28T22:00'))).covered,0)
+ assert.equal((await current(readonly(samples([trial('18:40',104)])),clock('2026-12-29T01:45'))).covered,0)
 })
 test('unknown archive and changed report fail closed',async()=>{
  assert.equal(await brief(readonly([]),'2026-12-29'),null)
@@ -60,22 +60,14 @@ test('brief, chart and agents use the same correction and reject stale prices',a
  assert.equal(packet.latest.close,100.01)
  assert.equal(packet.latest.close,(await current(db,early)).rows[0].close)
  assert.deepEqual(packet.latest,(await windowBars({DB:db},'NVDA',early)).at(-1))
- assert.equal(packet.price.quality.revisions.length,1)
+ assert.equal(packet.price.quality.status,"ok")
  assert.equal(packet.waitReasons.includes('price_unverified'),false)
  assert.equal(packet.price.quality.independentConfirmation,false)
- await assert.rejects(inputs({DB:db},'NVDA',clock('2026-12-28T22:00')),/price_review_required/)
+ await assert.rejects(inputs({DB:db},'NVDA',clock('2026-12-29T01:45')),/price_review_required/)
 })
-test('material corrections block all readers until a stable reread',async()=>{
- for(const patch of [{close:100.55},{volume:111}]){
-   const list=[trial('18:35',100),trial('18:40',100)]
-   Object.assign(list[1].bars.NVDA,patch)
-   const db=readonly(samples(list))
-   const result=await current(db,early)
-   assert.equal(result.priceOnly.NVDA?.close,patch.volume?100:undefined)
-   assert.deepEqual((await current(db,early)).review,['NVDA'])
-   await assert.rejects(inputs({DB:db},'NVDA',early),/price_review_required/)
-   assert.deepEqual(await windowBars({DB:db},'NVDA',early),[])
-   list.push({...trial('18:43',100),bars:list[1].bars})
-   assert.equal((await current(readonly(samples(list)),early)).covered,1)
- }
+test('latest valid raw bar is used without a stability comparison',async()=>{
+ const db=readonly(samples([trial('18:35',100),trial('18:40',102,{bars:{NVDA:{...prices(day),close:102,volume:125}}})]))
+ assert.equal((await current(db,early)).covered,1)
+ assert.equal((await inputs({DB:db},'NVDA',early)).latest.volume,125)
+ assert.equal((await windowBars({DB:db},'NVDA',early)).at(-1).close,102)
 })

@@ -2,23 +2,19 @@ import {snapshot} from './snapshot.mjs'
 // Site-only operations. Both UI and agent calls read the same verified candle series.
 import { SYMBOLS } from './adapter.mjs'
 import { historyStatus, readHistory } from './history.mjs'
-import { tick, stability } from './daily.mjs'
+import { tick } from './daily.mjs'
 import { ROLES, agentBundle, roleRequest, roleAudit } from './agents.mjs'
 
 export async function progress(env) {
-  const [history,study] = await Promise.all([historyStatus(env),stability(env)])
-  return {history,study,trading_approved:false}
+  return {history:await historyStatus(env),mode:'daily',trading_approved:false}
 }
 export async function collect(env) {
-  const result = await tick(env)
-  const study = await stability(env)
-  return {...result,study}
+  return tick(env,{dailyOnly:true})
 }
 async function view(env,symbol,now){
   const {bySymbol,checks}=await snapshot(env.DB,now,symbol)
   const bars=bySymbol[symbol]??[], quality=checks[symbol]
-  if(bars.length!==500||quality?.status!=='ok')return {bars:[],packet:null,quality,
-    chartOnly:quality?.volumeOnly?bars.map(({day,open,high,low,close})=>({day,open,high,low,close})):[]}
+  if(bars.length!==500||quality?.status!=='ok')return {bars:[],packet:null,quality}
   const packet=agentBundle(symbol,bars)
   const bytes=new TextEncoder().encode(JSON.stringify([symbol,'sip','raw',bars]))
   const priceId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -40,9 +36,9 @@ export async function roleInput(env,symbol,role,prior={},priceId) {
   return roleRequest(await inputs(env,symbol),role,prior,priceId)
 }
 export async function dashboard(env,symbol) {
-  const [{bars,packet,quality,chartOnly},totals,report] = await Promise.all([view(env,symbol,Date.now()),progress(env),
+  const [{bars,packet,quality},totals,report] = await Promise.all([view(env,symbol,Date.now()),progress(env),
     env.DB.prepare('SELECT symbol,day,completed,conclusion FROM ta_audits WHERE symbol=? ORDER BY day DESC LIMIT 1').bind(symbol).first()])
-  return {chartOnly,quality,symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
+  return {quality,symbols:SYMBOLS,...totals,packet,bars,audit:report||null}
 }
 
 // The first private smoke run is immutable. No machine-generated role output
