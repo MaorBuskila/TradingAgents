@@ -1,0 +1,83 @@
+diff --git a/.openai/hosting.json b/.openai/hosting.json
+index d2b1b36..0fed450 100644
+--- a/.openai/hosting.json
++++ b/.openai/hosting.json
+@@ -1,6 +1,6 @@
+ {
+   "d1": "DB",
+   "capabilities": ["mcp"],
+-  "r2": null,
++  "r2": "BUCKET",
+   "project_id": "appgprj_6b2d42f856bc8191aefc3c28a8867a9e"
+ }
+diff --git a/lib/alpaca/mcp.mjs b/lib/alpaca/mcp.mjs
+index 7723adc..53dc3ee 100644
+--- a/lib/alpaca/mcp.mjs
++++ b/lib/alpaca/mcp.mjs
+@@ -1,3 +1,7 @@
++import {audit as coverage32,reconcile} from '../tauric32/audit.mjs'
++import {windowBars} from './suite.mjs'
++import {agentBundle} from './agents.mjs'
++const tauric32='audit_tauric_2432'
+ import {inspectTauric} from '../tauric31/probe.mjs'
+ const tauric31='inspect_tauric_nvda_2431'
+ import {storedPerformance,performanceReport} from '../v20/service.mjs'
+@@ -55,6 +59,7 @@ const tools = [
+   {name:performance20,description:'Private technical replay and aggregate decision outcomes at 5, 20 and 60 sessions. Reads SPY and QQQ raw prices from Alpaca. No trades or database writes.',
+     inputSchema:schema,annotations:{readOnlyHint:true,openWorldHint:true}},
+   {name:tauric31,description:'Read Tauric entitlements and credit pools, NVDA quote and two Dec 2026 bars. Uses up to two data credits. No AI, orders or writes.',inputSchema:schema,annotations:{readOnlyHint:true,openWorldHint:true}},
++  {name:tauric32,description:'One private Tauric data coverage audit starting NVDA. At most 30 HTTP calls including controls, zero model requests. Immutable cache, no trading.',inputSchema:{...schema,properties:{reconcile:{type:'boolean',description:'One fixed SEC comparison using one extra data credit after the main run'}}},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
+ ]
+ const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' }
+ const json = obj => Response.json(obj,{headers})
+@@ -79,7 +84,8 @@ function validArguments(name, args={}) {
+   if (!record(args)) return false
+   if(name===daily17)return Object.keys(args).length===0||(Object.keys(args).length===4&&
+     ['key','role','worker','reportJson'].every(k=>typeof args[k]==='string')&&ROLES.includes(args.role))
+-  if ([read,check,statusTool,collectTool,panel13,performance20,tauric31].includes(name)) return Object.keys(args).length===0
++  if(name===tauric32&&args.reconcile===true&&Object.keys(args).length===1)return true
++  if ([read,check,statusTool,collectTool,panel13,performance20,tauric31,tauric32].includes(name)) return Object.keys(args).length===0
+   if (!SYMBOLS.includes(args.symbol)) return false
+   if ([inputsTool,agent13,run13].includes(name)) return Object.keys(args).length===1
+   if (![roleTool,single13].includes(name) || !ROLES.includes(args.role) ||
+@@ -137,6 +143,8 @@ export async function handleMcp(request,env) {
+   const run = params.name === check
+   try {
+     // A scheduled call never forwards the RPC body to the clock or transport.
++    if(params.name===tauric32&&params.arguments?.reconcile===true)return output(id,await reconcile(env))
++    if(params.name===tauric32)return output(id,await coverage32(env,async s=>{const bars=await windowBars(env,s);return {bars,indicators:agentBundle(s,bars).indicators}}))
+     if(params.name===tauric31)return output(id,await inspectTauric(env))
+     if(params.name===performance20){
+       const {report,ledger,benchmarkError}=await performanceReport(env)
+diff --git a/tests/mcp.test.mjs b/tests/mcp.test.mjs
+index 362a1cd..5a3409d 100644
+--- a/tests/mcp.test.mjs
++++ b/tests/mcp.test.mjs
+@@ -43,15 +43,15 @@ function dbEnv(t) {
+   }}}
+ }
+ 
+-test('stateless discovery of the two original tools and eleven restricted research tools',async()=>{
++test('stateless discovery of the two original tools and twelve restricted research tools',async()=>{
+   assert.deepEqual((await send(null,{method:'server/discover'},false)).result,
+     {supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
+   const tabs=(await send(null,{method:'tools/list'},false)).result.tools
+-  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431'])
++  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432'])
+   for(const tab of tabs.slice(0,4))assert.deepEqual(tab.inputSchema,{type:'object',properties:{},additionalProperties:false})
+   assert.equal(tabs[0].annotations.readOnlyHint,true)
+   assert.equal(tabs[1].annotations.readOnlyHint,false)
+-  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true])
++  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true,false])
+   assert.deepEqual(tabs[4].inputSchema.properties.symbol.enum,SYMBOLS)
+   assert.deepEqual(tabs[5].inputSchema.required,['symbol','role','priceId'])
+   assert.equal(tabs[5].inputSchema.properties.role.enum.length,12)
+@@ -59,7 +59,7 @@ test('stateless discovery of the two original tools and eleven restricted resear
+ test('unauthenticated calls have no output or database access',async()=>{
+   let accesses=0
+   const denied={get DB(){accesses++}}
+-  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431'])assert.equal(await send(denied,call(name),false),null)
++  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432'])assert.equal(await send(denied,call(name),false),null)
+   assert.equal(accesses,0)
+ })
+ test('unknown operations and all attempted arguments have no effects',async()=>{
