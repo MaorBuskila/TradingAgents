@@ -47,7 +47,7 @@ test('SEC supplement requires successful audit, checks period, scaling and cache
  let calls=0
  const send=async url=>{
   calls++
-  return Response.json(url.includes('usage')?{account:{pools:[{id:'ai',used:0},{id:'data',used:0,held:null,allowance:3000}]}}:{data:['Assets','Revenues','NetIncomeLoss'].map(tag=>({key:'us-gaap:'+tag,values:[{unit:{kind:'currency',currency:'USD',multiplier:1000},value:4,accession:'0000000000-00-000000',period:{end:'2026-10-25',start:tag==='Assets'?null:'2026-07-27'}}]}))})
+  return Response.json(url.includes('usage')?{account:{pools:[{id:'ai',used:0},{id:'data',used:0,held:null,allowance:3000}]}}:{instrument:{key:'security:NVDA'},data:['Assets','Revenues','NetIncomeLoss'].map(tag=>({key:'us-gaap:'+tag,values:[{unit:{kind:'currency',currency:'USD',multiplier:1000},value:4,accession:'0000000000-00-000000',period:{end:'2026-10-25',start:tag==='Assets'?null:'2026-07-27'}}]}))})
  }
  const x=await reconcile(env,send)
  assert.equal(x.status,'complete')
