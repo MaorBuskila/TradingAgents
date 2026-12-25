@@ -2,6 +2,12 @@
 
 25.12.2026 · [מקור](https://github.com/TauricResearch/TradingAgents/pulls) · [מאגר](pr-registry.json) · 124 פתוחות כולל טיוטה אחת. 122 ל־main ושתיים ל־0.7.x.
 
+## P026 · שילוב מבודד v24.3.2
+
+[טיוטה 10](https://github.com/MaorBuskila/TradingAgents/pull/10) · [ביקורת ותסריטי שחזור](https://github.com/MaorBuskila/TradingAgents/tree/a074aa4d14c926e6962d84ac0163911c95999e3e/integration/p026)
+
+35 בדיקות בסיס, 9 בדיקות מתאם לאחר התיקון כולל 8 חוזרות, 2,000 תרחישי משקולות ובדיקת Worker עברו. להרצת המנוע עם התיקונים יש להריץ `sh integration/p026/engine.sh` אחרי התקנת תלויות upstream. עברו בנייה, ארבע בדיקות מנוע ובדיקת מתאם בשני סבבים עם שחזור. ההרצה השתמשה במודל ובספקים מדומים. אין פריסה. אימות תגי בנק מול SEC נותר פתוח.
+
 ## P025 · בדיקות מקומיות וביקורת עצמאית
 
 [ביקורת טיוטות 2–4](p025/REVIEW.md) · [שחזור](p025/replay.mjs) · [תיקון מוצע ל־Worker](p025/worker-risk.patch)
@@ -42,21 +48,21 @@ python3 check.py /tmp/upstream-open.json
 
 | PR | דירוג | תחום | מצב מקומי | נימוק | השוואה או זיקה |
 |---|---|---|---|---|---|
-| [#1810](https://github.com/TauricResearch/TradingAgents/pull/1810) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/2) | שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. |  |
-| [#1807](https://github.com/TauricResearch/TradingAgents/pull/1807) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/5) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1794 |
-| [#1795](https://github.com/TauricResearch/TradingAgents/pull/1795) | P0 | compute | [covered](https://github.com/MaorBuskila/TradingAgents/pull/6) | הגנה קיימת מחזירה null לסדרה קבועה. | 1791 |
-| [#1794](https://github.com/TauricResearch/TradingAgents/pull/1794) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/5) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1807 |
-| [#1791](https://github.com/TauricResearch/TradingAgents/pull/1791) | P0 | compute | [covered](https://github.com/MaorBuskila/TradingAgents/pull/6) | הגנה קיימת מחזירה null לסדרה קבועה. | 1795 |
+| [#1810](https://github.com/TauricResearch/TradingAgents/pull/1810) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | שוחזר כשל דיוק. להשתמש בתיקון הקיים ב־PRS בכפוף לאינטגרציה. |  |
+| [#1807](https://github.com/TauricResearch/TradingAgents/pull/1807) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/10) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1794 |
+| [#1795](https://github.com/TauricResearch/TradingAgents/pull/1795) | P0 | compute | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | תיקון רעש עיגול בתשואות מחושבות עבר בדיקה דרך המנוע ושחזור ראיות. | 1791 |
+| [#1794](https://github.com/TauricResearch/TradingAgents/pull/1794) | P0 | valuation | [covered](https://github.com/MaorBuskila/TradingAgents/pull/10) | סימולים מנורמלים כבר נספרים פעם אחת. שינויים אחרים ב־1807 מחוץ לסקירה. | 1807 |
+| [#1791](https://github.com/TauricResearch/TradingAgents/pull/1791) | P0 | compute | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | תיקון רעש עיגול בתשואות מחושבות עבר בדיקה דרך המנוע ושחזור ראיות. | 1795 |
 | [#1781](https://github.com/TauricResearch/TradingAgents/pull/1781) | P0 | memory | [covered_with_caveat](https://github.com/MaorBuskila/TradingAgents/pull/4) | שמירה לפי סימול כבר קיימת. בשחזור יש כפילויות ביומן הגולמי. כלי סינון מבודד בלבד. |  |
-| [#1768](https://github.com/TauricResearch/TradingAgents/pull/1768) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/7) | היטל סופי מונע חריגות זעירות מהתקרה. אין ראיה לחריגה גדולה בגרסה הנעולה. |  |
-| [#1694](https://github.com/TauricResearch/TradingAgents/pull/1694) | P0 | fundamentals | triage | הבחנה בין תזרים ממונף לתזרים תקני מונעת השוואה מטעה. |  |
+| [#1768](https://github.com/TauricResearch/TradingAgents/pull/1768) | P0 | risk | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | היטל סופי מונע חריגות זעירות מהתקרה. אין ראיה לחריגה גדולה בגרסה הנעולה. |  |
+| [#1694](https://github.com/TauricResearch/TradingAgents/pull/1694) | P0 | fundamentals | [covered](https://github.com/MaorBuskila/TradingAgents/pull/10) | DCF מחשב תזרים מדוחות. לבדוק אזהרת ריבית בהיוון ישיר. |  |
 | [#1686](https://github.com/TauricResearch/TradingAgents/pull/1686) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1682 |
 | [#1682](https://github.com/TauricResearch/TradingAgents/pull/1682) | P0 | technical | [covered](https://github.com/MaorBuskila/TradingAgents/pull/3) | חלונות מלאים כבר נאכפים ב־TypeScript. לדלג על תיקוני Python לנושא הזה. | 1686 |
-| [#1664](https://github.com/TauricResearch/TradingAgents/pull/1664) | P0 | fundamentals | triage | בחירת תג ההכנסות הנכון לבנקים בדוחות SEC. |  |
+| [#1664](https://github.com/TauricResearch/TradingAgents/pull/1664) | P0 | fundamentals | [provider_unverified](https://github.com/MaorBuskila/TradingAgents/pull/10) | ספק מרוחק בוחר תגי הכנסה. טרם אומת מול דיווח בנק. |  |
 | [#1661](https://github.com/TauricResearch/TradingAgents/pull/1661) | P0 | fundamentals | triage | מניעת ערבוב בין תקופות שנתיות ורבעוניות ב־Alpha Vantage. |  |
 | [#1638](https://github.com/TauricResearch/TradingAgents/pull/1638) | P0 | risk | triage | סינון מחירי יעד שאינם סופיים לפני הצגה. |  |
 | [#1635](https://github.com/TauricResearch/TradingAgents/pull/1635) | P0 | backtest | triage | סינון מחירי סגירה אינסופיים לפני חישוב תשואה. |  |
-| [#1504](https://github.com/TauricResearch/TradingAgents/pull/1504) | P0 | data | triage | מניעת סימון חוסרים במחיר כחופשת בורסה ללא אימות. |  |
+| [#1504](https://github.com/TauricResearch/TradingAgents/pull/1504) | P0 | data | [verified_overlay](https://github.com/MaorBuskila/TradingAgents/pull/10) | סימון שורות ללא סגירה ללא הנחת חג. |  |
 | [#1479](https://github.com/TauricResearch/TradingAgents/pull/1479) | P0 | backtest | triage | מניעת אובדן תוצאות היסטוריות בעת קיצוץ היומן. |  |
 | [#1806](https://github.com/TauricResearch/TradingAgents/pull/1806) | P1 | engine | triage | כלי עדכון התוכנית חסר ללא תתי־סוכנים, חלופה ל־#1805 | 1805 |
 | [#1805](https://github.com/TauricResearch/TradingAgents/pull/1805) | P1 | engine | triage | התאמת כלי התכנון להוראות המודל, חלופה ל־#1806 | 1806 |
