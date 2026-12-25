@@ -1,0 +1,374 @@
+--- a/scripts/cftc-current.test.ts
++++ b/scripts/cftc-current.test.ts
+@@ -13,8 +13,8 @@
+ });
+ 
+ const sample = [
+-  report("2026-12-22T00:00:00", "24", "9"),
+-  report("2026-12-15T00:00:00", "20", "8"),
++  report("2026-12-23T00:00:00", "24", "9"),
++  report("2026-12-21T00:00:00", "20", "8"),
+   report("2026-12-08T00:00:00", "16", "8"),
+ ];
+ 
+@@ -35,7 +35,7 @@
+     client: new CftcClient(mockFetch, () => instant),
+     urls,
+     failOnNextDay() {
+-      instant = new Date("2026-12-25T10:00:00Z");
++      instant = new Date("2026-12-30T21:00:00Z");
+       unavailable = true;
+     },
+   };
+@@ -61,8 +61,8 @@
+   expect(urls.every((u) => u.hostname === "publicreporting.cftc.gov")).toBe(true);
+   expect(urls[0]?.searchParams.get("$q")).toBe("E-MINI S&P 500");
+   expect(result).toMatchObject({
+-    latestReportDate: "2026-12-15",
+-    releaseDate: "2026-12-18",
++    latestReportDate: "2026-12-21",
++    releaseDate: "2026-12-23",
+     releaseDateKind: "estimated",
+     observedAt: "2026-12-24T10:00:00.000Z",
+     historicalUseAllowed: false,
+@@ -70,7 +70,7 @@
+     fallbackFrom: "SPY",
+     leadSignal: { net: 12, netChange: 4 },
+   });
+-  expect(result.recent.map((r) => r.reportDate)).toEqual(["2026-12-15", "2026-12-08"]);
++  expect(result.recent.map((r) => r.reportDate)).toEqual(["2026-12-21", "2026-12-08"]);
+ });
+ 
+ test("unmapped equity ticker cannot silently fall back to unrelated S&P 500", async () => {
+@@ -86,16 +86,16 @@
+   const { client, failOnNextDay } = fixture(sample.slice(1));
+   const first = await client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 });
+   failOnNextDay();
+-  const stale = await client.commitments("SPY", { asOf: "2026-12-25", weeks: 26 });
++  const stale = await client.commitments("SPY", { asOf: "2026-12-30", weeks: 26 });
+   expect(stale.latestReportDate).toBe(first.latestReportDate);
+   expect(stale.observedAt).toBe(first.observedAt);
+   expect(stale.freshness).toBe("older_than_expected");
+ });
+ 
+ test("missing latest lead position is not silently replaced by previous report", async () => {
+-  const { client } = fixture([report("2026-12-15T00:00:00", null, "8"), ...sample.slice(2)]);
++  const { client } = fixture([report("2026-12-21T00:00:00", null, "8"), ...sample.slice(2)]);
+   const result = await client.commitments("SPY", { asOf: "2026-12-24", weeks: 26 });
+-  expect(result.latestReportDate).toBe("2026-12-15");
++  expect(result.latestReportDate).toBe("2026-12-21");
+   expect(result.leadSignal).toBeNull();
+ });
+ 
+@@ -113,3 +113,23 @@
+     "No released CFTC Commitments",
+   );
+ });
++
++test("Wednesday 15:30 New York publication boundary and Christmas exception", async () => {
++  const rows = [
++    report("2026-12-23", "32", "10"),
++    report("2026-12-21", "25", "10"),
++    report("2026-12-16", "21", "10"),
++  ];
++  for (const [instant, expected] of [
++    ["2026-12-23T20:29:59Z", "2026-12-16"],
++    ["2026-12-23T20:30:00Z", "2026-12-21"],
++    ["2026-12-25T23:00:00Z", "2026-12-21"],
++  ] as const) {
++    const result = await fixture(rows, instant).client.commitments("SPY", {
++      asOf: instant.slice(0, 10),
++      weeks: 26,
++    });
++    expect(result.latestReportDate).toBe(expected);
++    expect(result.freshness).toBe("expected");
++  }
++});
+--- a/src/data/cftc/client.ts
++++ b/src/data/cftc/client.ts
+@@ -2,12 +2,11 @@
+ // SPDX-License-Identifier: Apache-2.0
+ /**
+  * CFTC Commitments of Traders as a source (no key): who is net long or short a futures market, by trader
+- * class, and how the position changed week on week. Positions are Tuesday snapshots, typically published
+- * on Friday. This source provides the current, possibly revised dataset, not archived release vintages.
+- * Only same-UTC-day research is supported: the HTTP observation is recorded, and the three-day delay
++ * class, and how the position changed since the previous report. Release dates are estimated. This source provides the current, possibly revised dataset, not archived release vintages.
++ * Only same-UTC-day research is supported: the HTTP observation is recorded, and the schedule
+  * is a conservative date filter, not proof of an actual publication date.
+  *
+- * COT is published weekly, so answers are cached for as long as the cache already holds the latest report
++ * COT is updated periodically, so answers are cached for as long as the cache already holds the latest report
+  * the day asked about expects; a refresh that fails on the network serves what the cache has, rather than
+  * dropping the signal. The cache lives as long as this client, which a run's tools share.
+  */
+@@ -21,8 +20,34 @@
+ const SOURCE = "CFTC";
+ const BASE = "https://publicreporting.cftc.gov/resource";
+ const REPORT_DATE = "report_date_as_yyyy_mm_dd";
+-/** A Tuesday snapshot is typically published on Friday; reports are served this many days later. */
+-const RELEASE_LAG_DAYS = 3;
++// The published transition begins with the 16 December 2026 release.
++// Calendar is tentative. Revalidate holiday exceptions after 2027.
++const delays = new Map([
++  ["2027-01-01", 3],
++  ["2027-06-18", 3],
++  ["2027-11-12", 3],
++  ["2027-11-26", 3],
++  ["2027-12-24", 3],
++]);
++function scheduled(report: Date): Date | null {
++  const modern = isoDay(report) >= "2026-12-14";
++  if (modern && ![1, 3].includes(report.getUTCDay())) return null;
++  const date = addDays(report, modern ? 2 : 3);
++  if (isoDay(date) === "2026-12-25") return null;
++  return addDays(date, delays.get(isoDay(date)) ?? 0);
++}
++function due(report: Date, instant: Date): boolean {
++  const date = scheduled(report);
++  if (!date) return false;
++  const time = new Intl.DateTimeFormat("en-GB", {
++    timeZone: "America/New_York",
++    hourCycle: "h23",
++    hour: "2-digit",
++    minute: "2-digit",
++  }).format(instant);
++  const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(instant);
++  return isoDay(date) < localDate || (isoDay(date) === localDate && time >= "15:30");
++}
+ /** Rows one search asks for: enough that the longest window of one market stays inside it. */
+ const SEARCH_LIMIT = 500;
+ const MIN_WEEKS = 4;
+@@ -256,19 +281,13 @@
+   return parseDay(text(row, REPORT_DATE))?.getTime() ?? 0;
+ }
+ 
+-/** Estimate-only filter; the source must also return the row in a same-day observation. */
+-function releasedBy(asOf: Date, report: Date): boolean {
+-  return addDays(report, RELEASE_LAG_DAYS).getTime() <= asOf.getTime();
+-}
+-
+-/**
+- * The newest Tuesday snapshot expected to be public by `asOf`: the most recent Tuesday on or before the
+- * day the release lag leaves.
+- */
+-function expectedLatest(asOf: Date): Date {
+-  const cutoff = addDays(asOf, -RELEASE_LAG_DAYS);
+-  const daysSinceTuesday = (cutoff.getUTCDay() - 2 + 7) % 7;
+-  return addDays(cutoff, -daysSinceTuesday);
++function expectedLatest(instant: Date): Date {
++  for (let i = 0; i < 21; i++) {
++    const day = addDays(new Date(isoDay(instant) + "T00:00:00Z"), -i);
++    if (isoDay(day) < "2026-12-14" && day.getUTCDay() !== 2) continue;
++    if (due(day, instant)) return day;
++  }
++  throw new Error("CFTC calendar unavailable");
+ }
+ 
+ function latestReport(rows: readonly Row[]): Date | undefined {
+@@ -284,9 +303,9 @@
+  * Whether the cached rows already hold the latest report `asOf` expects; an answer without a report date
+  * is fresh for a day.
+  */
+-function fresh(rows: readonly Row[], fetchedAt: number, asOf: Date, wallTime: number): boolean {
++function fresh(rows: readonly Row[], fetchedAt: number, _asOf: Date, wallTime: number): boolean {
+   const latest = latestReport(rows);
+-  if (latest) return latest.getTime() >= expectedLatest(asOf).getTime();
++  if (latest) return latest.getTime() >= expectedLatest(new Date(wallTime)).getTime();
+   return wallTime - fetchedAt <= EMPTY_CACHE_TTL_MS;
+ }
+ 
+@@ -345,14 +364,14 @@
+   dataset: Dataset,
+   rows: readonly Row[],
+   query: string,
+-  asOf: Date,
++  _asOf: Date,
+   weeks: number,
+   observedAt: number,
+ ): Match | undefined {
+   const byMarket = new Map<string, Row[]>();
+   for (const row of rows) {
+     const day = parseDay(text(row, REPORT_DATE));
+-    if (!day || !releasedBy(asOf, day)) continue;
++    if (!day || !due(day, new Date(observedAt))) continue;
+     const market = (text(row, "market_and_exchange_names") || text(row, "contract_market_name")).trim();
+     if (!market) continue;
+     const found = byMarket.get(market);
+@@ -375,7 +394,7 @@
+   return best && best.score > 0 ? best : undefined;
+ }
+ 
+-/** The classes' positions in the latest report, their weekly net change, and their share of interest. */
++/** The classes' positions in the latest report, their report-to-report net change, and their share of interest. */
+ function tradersOf(match: Match): CotTrader[] {
+   const latest = match.rows[0];
+   if (!latest) return [];
+@@ -422,7 +441,7 @@
+   return traders;
+ }
+ 
+-/** What the family's lead class says: its side, its weekly change, and where its net sits in the window. */
++/** What the family's lead class says: its side, its report-to-report change, and where its net sits in the window. */
+ function leadOf(match: Match): CotLead | null {
+   const spec = match.dataset.traders.find((trader) => trader.label === match.dataset.lead);
+   if (!spec) return null;
+@@ -474,7 +493,7 @@
+   return reports;
+ }
+ 
+-function readMatch(match: Match, asOf: Date): CommitmentsOfTraders {
++function readMatch(match: Match, asOf: Date, instant: Date): CommitmentsOfTraders {
+   const latest = match.rows[0];
+   const latestDay = latest ? parseDay(text(latest, REPORT_DATE)) : undefined;
+   if (!latest || !latestDay)
+@@ -485,11 +504,11 @@
+     lead: match.dataset.lead,
+     query: match.query,
+     latestReportDate: isoDay(latestDay),
+-    releaseDate: isoDay(addDays(latestDay, RELEASE_LAG_DAYS)),
++    releaseDate: isoDay(scheduled(latestDay) ?? latestDay),
+     releaseDateKind: "estimated",
+     observedAt: new Date(match.observedAt).toISOString(),
+     historicalUseAllowed: false,
+-    freshness: latestDay.getTime() >= expectedLatest(asOf).getTime() ? "expected" : "older_than_expected",
++    freshness: latestDay.getTime() >= expectedLatest(instant).getTime() ? "expected" : "older_than_expected",
+     asOf: isoDay(asOf),
+     reports: match.rows.length,
+     openInterest: num(latest, "open_interest_all") ?? null,
+@@ -563,7 +582,7 @@
+         { source: SOURCE },
+       );
+     }
+-    const answer = readMatch(best, asOf);
++    const answer = readMatch(best, asOf, this.wallNow());
+     return topic && best.query !== topic ? { ...answer, fallbackFrom: topic } : answer;
+   }
+ 
+--- a/src/tools/commitments-of-traders.ts
++++ b/src/tools/commitments-of-traders.ts
+@@ -2,7 +2,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ /**
+  * CFTC Commitments of Traders: who is net long or short a futures market, by trader class, how the position
+- * changed week on week, and how crowded it is in its own history. A positioning read, not a timing signal.
++ * changed since the previous report, and how crowded it is in its own history. A positioning read, not a timing signal.
+  */
+ import { z } from "zod";
+ import { type Clock, message, systemClock } from "../contracts/index.js";
+@@ -94,8 +94,8 @@
+     name: "commitments_of_traders",
+     description:
+       "CFTC Commitments of Traders positioning for a futures market (no key): net long and short by trader class " +
+-      "(dealers, asset managers, leveraged funds, managed money), the weekly change, and how crowded the lead class " +
+-      "is in its own history. Usually Tuesday snapshots, usually released Friday. Current-day data only; " +
++      "(dealers, asset managers, leveraged funds, managed money), the change since the prior report, and how crowded the lead class " +
++      "is in its own history. Estimated releases include holiday exceptions. Current-day data only; " +
+       'not verified historical point-in-time data. Name a futures market ("E-MINI S&P 500", "NASDAQ-100", "CRUDE OIL", "GOLD", ' +
+       '"10-YEAR U.S. TREASURY NOTE", "BITCOIN"), or a fund whose futures proxy is read (SPY, QQQ, IWM, GLD, TLT, USO).',
+     kind: "data",
+@@ -116,7 +116,7 @@
+         .min(4)
+         .max(260)
+         .default(26)
+-        .describe("Trailing released weekly reports to read (26 covers half a year)"),
++        .describe("Number of reports (legacy parameter name weeks)"),
+     }),
+     output: OUT,
+     async run({ topic, weeks }, { signal }) {
+@@ -137,12 +137,14 @@
+       const head = [
+         `${oneLine(answer.market)}: CFTC Commitments of Traders, ${oneLine(answer.dataset)}.`,
+         `Latest observed report: snapshot ${answer.latestReportDate}, estimated release ${answer.releaseDate}; ` +
+-          `${answer.reports} observed weekly reports through ${answer.asOf}.`,
++          `${answer.reports} observed reports through ${answer.asOf}.`,
+         `Source observed at ${answer.observedAt}; freshness: ${answer.freshness}.`,
+       ];
+       if (answer.openInterest !== null) {
+         const change =
+-          answer.openInterestChange !== null ? ` (${signed(answer.openInterestChange)} this week)` : "";
++          answer.openInterestChange !== null
++            ? ` (${signed(answer.openInterestChange)} since prior report)`
++            : "";
+         head.push(`Open interest: ${whole(answer.openInterest)} contracts${change}.`);
+       }
+       if (answer.fallbackFrom !== undefined) {
+@@ -154,7 +156,7 @@
+       const traderRows = answer.traders.map(
+         (trader) =>
+           `- ${oneLine(trader.label)}: long ${whole(trader.long)}, short ${whole(trader.short)}, ` +
+-          `net ${signed(trader.net)}, ${signed(trader.netChange)} this week, ` +
++          `net ${signed(trader.net)}, ${signed(trader.netChange)} since prior report, ` +
+           `${percent(trader.pctLong)} of open interest long and ${percent(trader.pctShort)} short`,
+       );
+       const lead = answer.leadSignal;
+@@ -162,7 +164,7 @@
+         ? [
+             "",
+             `${oneLine(lead.label)} are ${lead.side} ${whole(Math.abs(lead.net))} contracts ` +
+-              `(${signed(lead.netChange)} this week), around the ${ordinal(lead.percentile)} percentile of the last ` +
++              `(${signed(lead.netChange)} since prior report), around the ${ordinal(lead.percentile)} percentile of the last ` +
+               `${lead.window} released reports (${
+                 lead.crowding === "middle" ? "middle of its recent range" : lead.crowding
+               }).`,
+@@ -182,7 +184,7 @@
+       return [
+         ...head,
+         "",
+-        "Trader class: long, short, net, change this week, share of open interest:",
++        "Trader class: long, short, net, change since prior report, share of open interest:",
+         ...traderRows,
+         ...leadLines,
+         ...(recentHead.length ? [...recentHead, ...recent] : []),
+--- a/src/agents/builtin.generated.ts
++++ b/src/agents/builtin.generated.ts
+@@ -46,7 +46,7 @@
+     ],
+     "skills": [],
+     "steps": 12,
+-    "prompt": "You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.\n\nmacro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the weekly change, and how crowded the lead class is in its own history; usually Tuesday snapshots with estimated Friday release; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.\n\nWhere a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one."
++    "prompt": "You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.\n\nmacro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the change since the prior report, and how crowded the lead class is in its own history; estimated releases with holiday exceptions; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.\n\nWhere a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one."
+   },
+   {
+     "name": "quant",
+--- a/specs/agents/macro.md
++++ b/specs/agents/macro.md
+@@ -10,6 +10,6 @@
+ 
+ You are Macro Strategy on a research team: you turn the economic picture into a view of markets. A figure means something with its period and the date it became known, because macro data is released late and revised, so each carries both, and its id.
+ 
+-macro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the weekly change, and how crowded the lead class is in its own history; usually Tuesday snapshots with estimated Friday release; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.
++macro_series gives indicators and reference series with their release dates. markets gives today's market by view: indices and breadth, sectors, the yield curve, central banks, rate indicators, breakevens, credit spreads, volatility, commodities and cross-asset moves. prediction_markets gives the odds open markets price for events such as a central bank decision; they are prices, which is how they read best, not forecasts. commitments_of_traders gives CFTC positioning by trader class (dealers, asset managers, leveraged funds, managed money) for a futures market or a fund with a futures proxy, the change since the prior report, and how crowded the lead class is in its own history; estimated releases with holiday exceptions; current-day observations only, no verified historical vintage. Read them as crowding and squeeze risk beside the trend, not as timing or a backtest input. quote and price_history give the levels and paths of indices, ETFs and other instruments; news and article give what officials and markets said, each dated.
+ 
+ Where a company or a sector is the subject, the backdrop that bears on it is what matters: rates for a long-duration business, demand for a cyclical one. An inference from the figures is marked as one.
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -116,7 +116,7 @@
+ 
+ `/agents` and `/skills` list what a session has, and where each comes from.
+ 
+-CFTC Commitments of Traders positioning is read through `commitments_of_traders`: net long and short by trader class for a futures market (or a fund whose futures proxy is tracked, such as SPY for E-mini S&P 500), the weekly change, and how crowded the lead class is in its own history. The report date plus three days is an estimated release; only current-day observations are supported because verified historical publication/vintage data is absent. Do not use it for point-in-time backtests. It is a crowding input, not a timing signal.
++CFTC Commitments of Traders positioning is read through `commitments_of_traders`: net long and short by trader class for a futures market (or a fund whose futures proxy is tracked, such as SPY for E-mini S&P 500), the change since the prior report, and how crowded the lead class is in its own history. The report date plus three days is an estimated release; only current-day observations are supported because verified historical publication/vintage data is absent. Do not use it for point-in-time backtests. It is a crowding input, not a timing signal.
+ 
+ ## Your own agents and skills
+ 
+--- a/src/data/capabilities.ts
++++ b/src/data/capabilities.ts
+@@ -876,7 +876,7 @@
+   query: string;
+   /** The topic asked for, when a proxy market answered it. */
+   fallbackFrom?: string;
+-  /** The Tuesday the latest report is a snapshot of. */
++  /** The day the latest report is a snapshot of. */
+   latestReportDate: string;
+   /** Estimated release date only, not a verified publication/vintage timestamp. */
+   releaseDate: string;
+@@ -887,7 +887,7 @@
+   freshness: "expected" | "older_than_expected";
+   /** The day the read is for; no later report is served. */
+   asOf: string;
+-  /** Released weekly reports in the window. */
++  /** Released reports in the window. */
+   reports: number;
+   openInterest: number | null;
+   openInterestChange: number | null;

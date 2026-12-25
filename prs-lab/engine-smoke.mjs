@@ -42,7 +42,7 @@ async function turnOf(engine) {
 }
 if(mode==="default") {
   const clock=()=>new Date("2026-12-24T10:00:00Z");
-  const rows=[["2026-12-15T00:00:00","20","8"],["2026-12-08T00:00:00","16","8"]].map(([date,long,short])=>({report_date_as_yyyy_mm_dd:date,market_and_exchange_names:"E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",lev_money_positions_long:long,lev_money_positions_short:short,open_interest_all:"100"}));
+  const rows=[["2026-12-21T00:00:00","20","8"],["2026-12-16T00:00:00","16","8"]].map(([date,long,short])=>({report_date_as_yyyy_mm_dd:date,market_and_exchange_names:"E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",lev_money_positions_long:long,lev_money_positions_short:short,open_interest_all:"100"}));
   let network=0;
   const fetchCftc=async input=>{const url=new URL(String(input));assert.equal(url.hostname,"publicreporting.cftc.gov");network++;return Response.json(url.pathname.endsWith("/yw9f-hn96.json")?rows:[])};
   // Provider is present without Tauric key; the four experts remain inaccessible without their other dependencies.

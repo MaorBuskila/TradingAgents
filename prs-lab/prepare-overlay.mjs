@@ -28,7 +28,7 @@ for (const entry of manifest.files) {
   const path = join(src, entry.path);
   if (!lstatSync(path).isFile() || gitBlob(readFileSync(path)) !== entry.sha) throw new Error("Source blob mismatch: " + entry.path);
 }
-const patches = ["data/pr1782.patch", "data/pr1780.patch", "compute/pr1810.patch"];
+const patches = ["data/pr1782.patch", "data/pr1780.patch", "compute/pr1810.patch", "qa/cadence.patch"];
 if (flags.includes("--with-candles")) patches.push("overlay/pr1816-after-data.patch");
 if (flags.includes("--with-review")) patches.push("overlay/pr1809-after-data.patch");
 mkdirSync(dest, { recursive: false });

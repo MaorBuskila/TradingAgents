@@ -16,3 +16,24 @@ See [prs-lab/README.md](prs-lab/README.md) for commands, source PRs and results.
 - [ ] Coordinate integration with ENGINE branch owner, review interfaces and run cross-branch regressions before any deployment.
 
 No modification to upstream gitlink, active Site, private Dev site, schedules or live research. No paid API.
+
+## PRS2 · 2026-12-25 · read-only integration checks
+
+- Live CFTC TFF combined 13874A matched the latest two raw observations.
+  The default runner now applies qa/cadence.patch after the data patch.
+  The tentative Wednesday/Friday publication schedule from Dec 16 2026
+  includes the Dec 25 omission and listed delayed 2027 releases. Recheck
+  exceptions for later years. The legacy weeks argument counts reports.
+  See [public replay and limitations](prs-lab/live/CFTC.md).
+- [Journal adapter](prs-lab/journal/README.md) handled the real Dev aggregate.
+  No settled decisions. Detailed rows and frozen forecasts are still needed.
+  A single pick per day cannot support a within-day permutation control.
+- qa/coverage.mjs checks article metadata separately from source availability.
+  Never promote context to claim verification. Snapshots remain private.
+- [Compatibility](prs-lab/compat/README.md) checked ENGINE a42b62e7 locally.
+  Four scenarios passed on both builds. No cloud state was written.
+- Reproduce the lab using the existing README, then run
+  PRS_OVERLAY=/path/to/build node --test prs-lab/*/*.test.mjs
+  (43 tests), 13 Bun fixture tests, 3 risk tests and the default engine smoke.
+  Lint, typecheck and build passed. Both optional patches apply together.
+  TA-Lib runtime is still unverified. No merge or deployment.
