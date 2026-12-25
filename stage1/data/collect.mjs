@@ -26,6 +26,7 @@ const urls={
 export function verifiedHistory(y,n,end){
  check(end,'calendar unavailable')
  const r=y?.chart?.result?.[0],meta=r?.meta,ref=n?.data
+ check(meta?.symbol&&ref?.symbol,"price metadata unavailable")
  check(meta?.symbol==='NVDA'&&meta.currency==='USD'&&meta.exchangeTimezoneName==='America/New_York'&&meta.dataGranularity==='1d'&&ref?.symbol==='NVDA','symbol or instrument mismatch')
  const a=r.indicators.quote[0],ts=r.timestamp
  check(Array.isArray(ts)&&ts.length>=500,'insufficient history')

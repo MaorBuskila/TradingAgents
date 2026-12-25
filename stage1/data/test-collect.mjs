@@ -12,6 +12,7 @@ const fail=async()=>{throw Error('transient')}
 test('provider outage cannot enable fresh pricing',async()=>{
  const x=await collect({get:fail,now})
  assert.equal(x.dataQuality.priceFinal,false)
+ assert.equal(x.dataQuality.errors.validation,"price metadata unavailable")
  assert.equal(x.dataQuality.requests,4)
  assert.ok(Object.values(x.sources).every(s=>s.origin==='archive'))
  assert.equal(x.quality.status,'historical')

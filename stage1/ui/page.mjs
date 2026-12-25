@@ -89,6 +89,7 @@ function render(s){
  $('body').hidden=false;draw(i);
  set('topic',s.question||'מסקנת המחקר');set('status',({completed:'הושלם',partial:'חלקי',blocked:'חסום',open:'פתוח',collecting:'איסוף נתונים'})[s.status]||s.status);
  set('quality',[q.mode&&'מצב הנתונים · '+q.mode,q.asOf&&'מועד הבדיקה · '+q.asOf,env.price?.final===false&&'סופיות המחירים לא אומתה'].filter(Boolean).join('  |  '));
+ if(q.errors?.prices&&q.errors?.confirmation)$('quality').append(' · שני מקורות המחיר לא החזירו נתונים. לא ניתן לאמת את הסימול. אין עדות שהתקבל סימול אחר.');
  set('run',s.run);set('decision',env.decision_id?'מזהה החלטה · '+env.decision_id:'');
  $('json').href='/stage1/state?run='+encodeURIComponent(s.run);
  for(const id of ['report','sources','evidence','limits','metrics'])set(id,'');
