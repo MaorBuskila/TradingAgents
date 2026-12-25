@@ -1,6 +1,7 @@
 'use client'
 
 import {useEffect,useState} from 'react'
+import {channelSummary,freshness,timestamp,validCoverage} from './researchFreshness'
 
 type Headline={title:string,publishedAt:string,publisher:string,url:string}
 type Fact={unit:string,value:number,basis:string}
@@ -12,9 +13,9 @@ type Snapshot={
   eligible:string[]
   report:null|{
     symbol?:string,asOf:string,captured:string
-    news:{basis?:string,liveCount?:number,unique7d:number,channels7d:number,families48h:number,items:Headline[],sources:Channel[]}
-    filings:{method?:string,asOf:string,filing:Filing|null,facts:Record<string,Fact>}
-    social:{score:number|null,authors:number,qualifyingPlatforms:number,count:number,sources:Channel[]}
+    news:{asOf?:string,basis?:string,liveCount?:number,unique7d:number,channels7d:number,families48h:number,items:Headline[],sources:Channel[]}
+    filings:{reviewedAt?:string,method?:string,asOf:string,filing:Filing|null,facts:Record<string,Fact>}
+    social:{asOf?:string,score:number|null,authors:number,qualifyingPlatforms:number,count:number,sources:Channel[]}
     tone?:{score:number|null,classified:number,families:number,positive:number,negative:number}
     community?:{
       tradestie?:Community<{comments:number,polarity:number,sentiment:string}>
@@ -29,7 +30,7 @@ const numbers=new Intl.NumberFormat('en-US',{maximumFractionDigits:2})
 const signed=new Intl.NumberFormat('en-US',{maximumFractionDigits:3,signDisplay:'exceptZero'})
 const fmt=(x?:number|null)=>typeof x==='number'&&Number.isFinite(x)?numbers.format(x):'—'
 const score=(x?:number|null)=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1?signed.format(x):null
-const stamp=(s?:string)=>s&&Number.isFinite(Date.parse(s))?d.format(Date.parse(s)):'—'
+const stamp=(s?:string)=>s&&Number.isFinite(timestamp(s))?d.format(timestamp(s)):'—'
 const date=(s?:string)=>s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s.split('-').reverse().join('.'):'—'
 function safeLink(s:string,sec=false){
   try{
@@ -39,29 +40,43 @@ function safeLink(s:string,sec=false){
   }catch{}
   return undefined
 }
-function Badge({ok}:{ok:boolean}){
-  return <span className={ok?'r13-yes':'r13-no'}>{ok?'זמין לסוכן':'חסר מידע לסוכן'}</span>
+function Badge({ok,source,asOf,reviewedAt}:{ok:boolean,source:'news'|'social'|'filings',asOf?:string,reviewedAt?:string}){
+  const [now,setNow]=useState(Date.now)
+  useEffect(()=>{
+    const id=window.setInterval(()=>setNow(Date.now()),60000)
+    return ()=>window.clearInterval(id)
+  },[])
+  const {hours,state}=freshness(asOf,now,source,reviewedAt)
+  const available=ok&&state==='within'
+  return <>
+    <span className={available?'r13-yes':'r13-no'}>{available?'זמין לסוכן':state==='expired'?'חלון העדכניות חלף':state==='unknown'?'מועד המקור לא מאומת':'חסר מידע לסוכן'}</span>
+    <small className="r13-freshness" style={{flexBasis:'100%'}}>
+      {state!=='unknown'&&<>נכון ל־<bdi dir="ltr">{stamp(asOf)}</bdi> · </>}
+      חלון עדכניות של {hours===168?'7 ימים':hours+' שעות'}
+    </small>
+  </>
 }
 function Sources({feeds,social=false}:{feeds:Channel[],social?:boolean}){
   const names:Record<string,string>={alpaca:'Alpaca',google:'Google News',yahoo:'Yahoo Finance',
     bluesky:'Bluesky',mastodon:'Mastodon',hackernews:'Hacker News',stocktwits:'Stocktwits',tradingview:'TradingView'}
-  if(!feeds?.length)return null
-  return <details><summary>פירוט המקורות</summary>
+  const summary=channelSummary(feeds)
+  if(!summary)return <p className="r13-source-summary">לא התקבל פירוט מקורות.</p>
+  return <details><summary className="r13-source-summary">מקורות שהשיבו בהצלחה · <bdi dir="ltr">{summary.ok} / {summary.total}</bdi></summary>
     <ul>{feeds.map(s=><li className="r13-line" key={s.id}>
       <bdi>{names[s.id]??s.id}</bdi>
       <span>{s.status==='ok'?(social?fmt(s.authors)+' כותבים':fmt(s.count)+' לפני איחוד'):
-        s.status.startsWith('skipped_')?'המקור הושהה לאחר שגיאות':['throttled','http_429'].includes(s.status)?'מגבלת בקשות':['denied','http_403','http_401'].includes(s.status)?'הגישה נדחתה':'לא זמין'}</span>
+        s.status==='partial'?'מידע חלקי':s.status==='empty'?'ללא תוצאות':s.status.startsWith('skipped_')?'המקור הושהה לאחר שגיאות':['throttled','http_429'].includes(s.status)?'מגבלת בקשות':['denied','http_403','http_401'].includes(s.status)?'הגישה נדחתה':'לא זמין'}</span>
     </li>)}</ul>
   </details>
 }
 function Headlines({report:r,ok}:{report:Report,ok:boolean}){
   const news=r.news,t=r.tone
-  const items=news.items.filter(it=>safeLink(it.url)).slice(0,4)
+  const items=news.items.filter(it=>it&&safeLink(it.url)).slice(0,4)
   return <article>
-    <div className="r13-line"><h3>חדשות</h3><Badge ok={ok}/></div>
+    <div className="r13-line"><h3>חדשות</h3><Badge ok={ok} source="news" asOf={news.asOf??r.asOf}/></div>
     <p><strong>{fmt(news.unique7d)}</strong> כותרות ייחודיות במדגם השבועי</p>
     <p>{fmt(news.channels7d)} ערוצי איסוף בשבוע · {fmt(news.families48h)} קבוצות מפרסמים ב־48 שעות</p>
-    {news.basis==='live_and_archive_sample'&&<p>מדגם משולב עם מידע שנשמר ב־23.12. באיסוף הנוכחי התקבלו {fmt(news.liveCount)} כותרות.</p>}
+    {news.basis==='live_and_archive_sample'&&<p>המדגם כולל כותרות מהארכיון. באיסוף הנוכחי התקבלו {fmt(news.liveCount)} כותרות.</p>}
     {!!items.length&&<ul className="r13-news">{items.map((it,i)=><li key={i}>
       <a href={safeLink(it.url)} dir="auto" rel="noreferrer noopener" target="_blank">{it.title}</a>
       <small><bdi>{it.publisher}</bdi> · <bdi dir="ltr">{stamp(it.publishedAt)}</bdi></small>
@@ -82,7 +97,7 @@ function Financials({data:f,ok}:{data:Report['filings'],ok:boolean}){
   const rows=Object.keys(labels).filter(key=>f.facts[key]?.unit==='USD'&&Number.isFinite(f.facts[key].value))
   const href=filing?safeLink(filing.url,true):undefined
   return <article>
-    <div className="r13-line"><h3>דוחות כספיים</h3><Badge ok={ok}/></div>
+    <div className="r13-line"><h3>דוחות כספיים</h3><Badge ok={ok} source="filings" asOf={f.asOf} reviewedAt={f.reviewedAt}/></div>
     {filing?<><p><strong><bdi>{filing.form}</bdi></strong> · תקופה עד <bdi>{date(filing.periodEnd)}</bdi></p>
       <p>הוגש ב־<bdi>{date(filing.filed)}</bdi>{href&&<> · <a href={href} target="_blank" rel="noopener noreferrer">לדוח ב־SEC</a></>}</p>
     </>:<p>אין דוח מאומת למניה במועד הזה.</p>}
@@ -93,7 +108,7 @@ function Financials({data:f,ok}:{data:Report['filings'],ok:boolean}){
       </div>)}</dl></>}
     {f.method&&<div className="r13-note">
       <b>{f.method.startsWith('sec_archive')?'ארכיון דיווחי SEC':f.method==='sec_document_review'?'בדיקה ישירה של מסמך SEC':'נתוני SEC'}</b>
-      <p>נתוני המקור נכונים ל־<bdi dir="ltr">{stamp(f.asOf)}</bdi>.</p>
+      {f.reviewedAt&&<p>נבדק ב־<bdi dir="ltr">{stamp(f.reviewedAt)}</bdi>.</p>}
     </div>}
   </article>
 }
@@ -119,7 +134,7 @@ function CommunityView({community:c}:{community:Report['community']}){
 function Social({report:r,ok}:{report:Report,ok:boolean}){
   const s=r.social,v=ok&&s.qualifyingPlatforms>=2?score(s.score):null
   return <article>
-    <div className="r13-line"><h3>סנטימנט ציבורי</h3><Badge ok={ok&&v!==null}/></div>
+    <div className="r13-line"><h3>סנטימנט ציבורי</h3><Badge ok={ok&&v!==null} source="social" asOf={s.asOf??r.asOf}/></div>
     <p><strong>{v===null?'אין ציון מאומת':<bdi dir="ltr">{v}</bdi>}</strong> · 24 שעות</p>
     <p>{fmt(s.qualifyingPlatforms)} פלטפורמות עמדו בסף. נדרשות לפחות שתיים, עם חמישה כותבים שונים שהביעו עמדה מפורשת בכל אחת.</p>
     <Sources feeds={s.sources} social/>
@@ -127,19 +142,21 @@ function Social({report:r,ok}:{report:Report,ok:boolean}){
   </article>
 }
 function CoverageLine(){
-  const [data,setData]=useState<Coverage|null>(null)
+  const [data,setData]=useState<Coverage|null|undefined>(undefined)
   useEffect(()=>{
     const ctl=new AbortController()
+    let active=true
+    const timer=window.setTimeout(()=>ctl.abort(),20000)
     fetch('/api/research13',{cache:'no-store',signal:ctl.signal}).then(async r=>{
-      if(!r.ok)return
+      if(!r.ok)throw Error()
       const x:Coverage=await r.json()
-      if(!ctl.signal.aborted&&x?.ready&&[x.checked,x.total,x.ready.news,x.ready.filings,x.ready.social].every(Number.isInteger))setData(x)
-    }).catch(()=>{})
-    return ()=>ctl.abort()
+      if(active)setData(validCoverage(x)?x:null)
+    }).catch(()=>{if(active)setData(null)}).finally(()=>clearTimeout(timer))
+    return ()=>{active=false;clearTimeout(timer);ctl.abort()}
   },[])
-  if(!data)return null
+  if(!data)return <div className="r13-coverage" role="status">{data===null?'נתוני הכיסוי של הרשימה אינם זמינים.':'טוען את נתוני הכיסוי…'}</div>
   const {ready,total,checked}=data
-  return <div className="r13-coverage"><b>כיסוי בכלל הרשימה</b>
+  return <div className="r13-coverage"><b>כיסוי הרשימה בדגימות השמורות</b>
     <span>נבדקו <bdi dir="ltr">{checked} / {total}</bdi></span>
     <span>חדשות <b>{ready.news}</b></span><span>דוחות כספיים <b>{ready.filings}</b></span><span>סנטימנט <b>{ready.social}</b></span>
   </div>
@@ -158,8 +175,15 @@ export default function Research13({symbol}:{symbol:string}){
       if(!r.ok)throw Error()
       const x:Snapshot=await r.json()
       if(x.symbol!==symbol||!Array.isArray(x.eligible)||x.report===undefined)throw Error()
-      if(x.report&&((x.report.symbol&&x.report.symbol!==symbol)||!Array.isArray(x.report.news?.items)||
-          !x.report.filings?.facts||!x.report.social))throw Error()
+      if(x.report){
+        if(x.report.symbol&&x.report.symbol!==symbol)throw Error()
+        for(const section of [x.report.news,x.report.social,x.report.filings]){
+          if(section&&'symbol' in section&&section.symbol!==symbol)throw Error()
+        }
+        for(const feeds of [x.report.news?.sources,x.report.social?.sources]){
+          if(feeds!=null&&(!Array.isArray(feeds)||feeds.some(s=>typeof s?.id!=='string'||typeof s.status!=='string')))throw Error()
+        }
+      }
       if(current)setSnapshot(x)
     }).catch(()=>{if(current)setFailed(true)}).finally(()=>clearTimeout(timer))
     return ()=>{current=false;clearTimeout(timer);ctl.abort()}
@@ -170,16 +194,16 @@ export default function Research13({symbol}:{symbol:string}){
   return <section dir="rtl" className="r13" aria-label={'מקורות מחקר עבור '+symbol} aria-busy={!failed&&!selected}>
     <div className="r13-head">
       <h2>מקורות מחקר · <bdi>{symbol}</bdi> <small>v23.13</small></h2>
-      {r&&<span>נכון ל־<bdi dir="ltr">{stamp(r.asOf)}</bdi> · שעון ישראל</span>}
+      {r&&<span>תחילת איסוף <bdi dir="ltr">{stamp(r.asOf)}</bdi> · סיום <bdi dir="ltr">{stamp(r.captured)}</bdi> · שעון ישראל</span>}
     </div>
     {r?<div className="r13-grid" key={symbol}>
-      <Headlines report={r} ok={eligible.includes('news')}/>
-      <Financials data={r.filings} ok={eligible.includes('fundamentals')}/>
-      <Social report={r} ok={eligible.includes('social')}/>
+      {Array.isArray(r.news?.items)?<Headlines report={r} ok={eligible.includes('news')}/>:<article><h3>חדשות</h3><p>מדגם החדשות אינו זמין.</p></article>}
+      {r.filings?.facts?<Financials data={r.filings} ok={eligible.includes('fundamentals')}/>:<article><h3>דוחות כספיים</h3><p>נתוני הדוחות אינם זמינים.</p></article>}
+      {r.social&&typeof r.social.qualifyingPlatforms==='number'?<Social report={r} ok={eligible.includes('social')}/>:<article><h3>סנטימנט ציבורי</h3><p>נתוני השיח אינם זמינים.</p></article>}
     </div>:<div className="r13-state" role="status">
       {failed?'טעינת נתוני המחקר נכשלה.':selected?'טרם נשמרה בדיקת מקורות למניה זו.':'טוען את נתוני המחקר…'}
       {(failed||selected)&&<button className="ta-save" type="button" onClick={()=>setAttempt(v=>v+1)}>טעינה מחדש</button>}
     </div>}
-    <CoverageLine/>
+    <CoverageLine key={attempt}/>
   </section>
 }
