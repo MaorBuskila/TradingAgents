@@ -24,6 +24,13 @@ function compact(data){
 }
 export async function storedPerformance(db,now=Date.now()){
   const report=compact(backtest(await prices(db,now),{feeBps}))
+  for(const p of Object.values(report.portfolio)){
+    if(!p.positions)continue
+    const chain=p.positions.reduce((v,x)=>v*(x.close/x.entry)*(x.closed?1-feeBps/10000:1)/(1+feeBps/10000),1)
+    p.reconciled=Math.abs(100*(chain-1)-p.totalPct)<1e-7
+    p.largest=[...p.positions].sort((a,b)=>Math.abs(b.netPct)-Math.abs(a.netPct)).slice(0,3)
+    delete p.positions
+  }
   return {...report,basis:'raw',benchmarks:'not_requested',mode:'technical_only',trading_approved:false}
 }
 async function archive(db){

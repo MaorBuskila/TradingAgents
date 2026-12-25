@@ -8,7 +8,7 @@ type Entry={symbol:string,day:string,rating:string,technicalPick:string|null,com
   outcomes:Record<number,{status:string,netPct:N,entryDay:string,exitDay:string,excess:{SPY:N,QQQ:N}}>,
   roles:{id:string,stance:string|null,supported:boolean|null}[]}
 type Data={stocks:Record<string,Group>,benchmarkError:string|null,report:Group&{start:string,end:string,skipped:number,quiet:number,
-  byTrigger:Record<string,Record<number,Stats>>,portfolio:Record<number,{totalPct:N,sharpe:N,maxDrawdownPct:N,trades:number,open:boolean}>},
+  byTrigger:Record<string,Record<number,Stats>>,portfolio:Record<number,{totalPct:N,sharpe:N,maxDrawdownPct:N,trades:number,open:boolean,positions:{symbol:string,entryDay:string,through:string,closed:boolean,netPct:number}[]}>},
   ledger:{entries:Entry[],quiet:number,excluded:number,summary:{horizon:number,pairedCount:number,meanSpreadPct:N}[],
   roleStats:{id:string,reports:number,supported:number,stances:{stance:string,horizon:number,count:number,meanPct:N}[]}[]}}
 const pct=(v:N)=>v==null?'—':v.toFixed(2)+'%'
@@ -83,7 +83,10 @@ export default function Performance20({symbol}:{symbol:string}){
      <h4>סימולציה עם החזקה אחת בכל רגע</h4>
      {p.totalPct==null?<p>חסר רצף מחירים תקין לחישוב הסימולציה.</p>:<>
      <Line label="תשואה מצטברת" value={pct(p.totalPct)}/><Line label="ירידה מרבית" value={pct(p.maxDrawdownPct)}/><Line label="Sharpe שנתי" value={num(p.sharpe)}/>
-     <p>{p.trades} החזקות נסגרו{p.open?' ועוד אחת משוערכת בסגירה האחרונה':''}. תשואת המזומן והריבית חסרת הסיכון הונחו כאפס.</p></>}
+     <p>{p.trades} החזקות נסגרו{p.open?' ועוד אחת משוערכת בסגירה האחרונה':''}. תשואת המזומן והריבית חסרת הסיכון הונחו כאפס.</p>
+     <details><summary>פירוט ההחזקות בסימולציה</summary>
+       {p.positions.map(v=><Line key={v.entryDay} label={v.symbol+' · '+v.entryDay+' / '+v.through+(v.closed?'':' · פתוחה')} value={pct(v.netPct)}/>)}
+     </details></>}
     </details>
     <details><summary>שיטת החישוב ומגבלות</summary>
      <p>הבדיקה בוחרת בכל סגירה עד מניה אחת מההרכב הנוכחי של רשימת המעקב לפי הכללים הטכניים. 50 הימים הראשונים משמשים לחישוב הממוצע. החלונות עשויים לחפוף. יומן המחקר מציג רק דוחות שנשמרו בפועל.</p>

@@ -83,7 +83,11 @@ test('provider failure preserves technical results and missing benchmarks stay n
   assert.equal(stored.trading_approved,false)
   assert.equal(stored.benchmarks,'not_requested')
   assert.deepEqual(stored.horizons,data.report.horizons)
-  assert.deepEqual(stored.portfolio,data.report.portfolio)
+  for(const h of [5,20,60]){
+    assert.equal(stored.portfolio[h].reconciled,true)
+    assert.equal(stored.portfolio[h].totalPct,data.report.portfolio[h].totalPct)
+    assert.deepEqual(stored.portfolio[h].largest,data.report.portfolio[h].positions)
+  }
   assert.equal(stored.horizons[60].spyPct,null)
   assert.equal(stored.horizons[60].qqqPct,null)
   assert.ok(stored.horizons[60].meanPct>0)

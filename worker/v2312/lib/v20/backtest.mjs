@@ -58,6 +58,7 @@ function align(bySymbol){
 // with hindsight. In that case the entire portfolio estimate is unavailable.
 function simulate(events,length,h,fee){
   const daily=Array(Math.max(0,length-51)).fill(0)
+  const positions=[]
   let free=50,trades=0,open=false
   for(const {i,bars,pick} of events){
     if(i<free||i===length-1)continue
@@ -71,10 +72,13 @@ function simulate(events,length,h,fee){
       daily[j-51]=value/prior-1
       prior=value
     }
+    const last=bars[Math.min(free,length-1)]
+    positions.push({symbol:pick.symbol,entryDay:bars[i+1].day,entry,through:last.day,
+      close:last.close,closed:free<length,netPct:(prior-1)*100})
     if(free<length)trades++
     else open=true
   }
-  return {trades,open,status:'ok',totalPct:100*(daily.reduce((v,x)=>v*(1+x),1)-1),...risk(daily)}
+  return {trades,open,positions,status:'ok',totalPct:100*(daily.reduce((v,x)=>v*(1+x),1)-1),...risk(daily)}
 }
 
 export function backtest(bySymbol,options={}){
