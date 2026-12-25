@@ -22,16 +22,64 @@
 | מזהה | משימה ותנאי קבלה | מצב | PR / ראיות |
 |---|---|---|---|
 | UI-001 | הקמת ענף, תוכנית ותור נפרד | הוקם | מסמך זה |
-| UI-002 | מיפוי מסלול נתונים ממנוע v24 לכרטיס מניה ב־v23.20 כולל מקור, זמן, מזהה ריצה ושדות חסרים | מוצע ראשון | טרם נבדקה תאימות |
-| UI-003 | פתיחת דוח הסוכנים וההחלטה מתוך המניה הנכונה גם אחרי מעבר בין מניות | מוצע אחרי המיפוי | — |
+| UI-002 | מיפוי מסלול נתונים ממנוע v24 לכרטיס מניה ב־v23.20 כולל מקור, זמן, מזהה ריצה ושדות חסרים | הושלם · מיפוי בלבד | ראו ממצאים ובדיקות להלן |
+| UI-003 | פתיחת דוח הסוכנים וההחלטה מתוך המניה הנכונה גם אחרי מעבר בין מניות | מוצע ראשון · שימור יום הארכיון | — |
 | UI-004 | בדיקת גרף ותקופות במובייל עם ממוצעים 20 לבן, 50 ירוק, 100 כתום, 200 אדום ומקרא נגיש | מוצע | — |
 
 ## הצעות חיצוניות לעיון
 
-[צילום המאגר המרכזי](https://github.com/MaorBuskila/TradingAgents/blob/59a2742631df1e4aeaa50eab91e8ef3233c25e4b/pr-management/pr-registry.json) כולל 3 מתוך 124 בקטגוריית ui. הסיווג מבוסס על המאגר בלבד. סקירת הקוד טרם בוצעה.
+[צילום המאגר המרכזי](https://github.com/MaorBuskila/TradingAgents/blob/59a2742631df1e4aeaa50eab91e8ef3233c25e4b/pr-management/pr-registry.json) כולל 3 מתוך 124 בקטגוריית ui. הסיווג מבוסס על המאגר בלבד. שלושת ה־PRs פתוחים במועד הסקירה. נערכה סקירה סטטית של השינויים ללא הרצה או מיזוג.
 
 | PR | נושא | החלטה ראשונית |
 |---|---|---|
-| [1762](https://github.com/TauricResearch/TradingAgents/pull/1762) | ממשק מחקר מקומי | ראשון לסקירת חוויית המחקר |
-| [1717](https://github.com/TauricResearch/TradingAgents/pull/1717) | ממשק Render עם הזדהות | בהמתנה עקב תלות באירוח אחר |
-| [1494](https://github.com/TauricResearch/TradingAgents/pull/1494) | Streamlit | מחוץ לתור המימוש לפי הסיווג המרכזי |
+| [1762](https://github.com/TauricResearch/TradingAgents/pull/1762) | ממשק מחקר מקומי | לאמץ רעיון ציר זמן ומקורות בלבד |
+| [1717](https://github.com/TauricResearch/TradingAgents/pull/1717) | ממשק Render עם הזדהות | לשקול מצבי ריצה בלבד |
+| [1494](https://github.com/TauricResearch/TradingAgents/pull/1494) | Streamlit | לשמור על החלטה בראש הדוח, ללא הסבת תשתית |
+
+## UI-002 · מיפוי הממשק מול v24 · 25.12.2026
+
+נבדקו קוד הממשק v23.20 ב־60561540, ענף המנוע ב־55eb7e7d ושלושה PRs. התרשים מציג את המסלולים שנמצאו בקוד. הקו המקווקו הוא הצעה בלבד.
+
+```mermaid
+flowchart TD
+  P["Panel / Study"] --> M["Morning14"]
+  P --> C["גרף דרך /api/study"]
+  M -->|"symbol בלבד"| S["StockReview"]
+  M -->|"day או תדריך נוכחי"| A["/api/morning14"]
+  S -->|"symbol"| A
+  A --> D["D1 · ta_morning14"]
+  H["מארח המחקר"] --> T["MCP · nvda243_research"]
+  T --> R["R2 · מצב והיסטוריה"]
+  R -.-> V["מתאם קריאה מוצע בצד השרת"]
+  V -.-> B["ציר מחקר בכרטיס המניה"]
+```
+
+### מה עובד והיכן אובד ההקשר
+
+- [Study](https://github.com/MaorBuskila/TradingAgents/blob/605615406d7a8bea2fe67fc2e7076d11bde2885f/worker/v2312/app/Study.tsx#L84-L169) מנהל בחירת מניה וגרף. Research13 מציג מחקר נפרד ו־Performance20 מציג ביצועים מצטברים. הגרף מציג קו סגירה וממוצעים בצבעים המוסכמים.
+- [Morning14](https://github.com/MaorBuskila/TradingAgents/blob/605615406d7a8bea2fe67fc2e7076d11bde2885f/worker/v2312/app/Morning14.tsx#L59-L73) פותח דוח עם סימול בלבד. [הנתיב הפרטי](https://github.com/MaorBuskila/TradingAgents/blob/605615406d7a8bea2fe67fc2e7076d11bde2885f/worker/v2312/app/api/morning14/route.ts#L13-L26) מקבל יום או סימול. שליחת שניהם יחד תידחה ב־400. [שאילתת הדוח](https://github.com/MaorBuskila/TradingAgents/blob/605615406d7a8bea2fe67fc2e7076d11bde2885f/worker/v2312/lib/morning14/review.mjs#L64-L77) בוחרת את היום המאושר האחרון לסימול. [StockReview](https://github.com/MaorBuskila/TradingAgents/blob/605615406d7a8bea2fe67fc2e7076d11bde2885f/worker/v2312/app/StockReview.tsx#L17-L73) מבטל בקשה ישנה ומזהיר על פער מול הגרף. יום הגרף אינו בהכרח יום התדריך.
+- הדוח הקיים מציג החלטה, טיעון נגדי, מקורות ו־12 תפקידים. נדרשים Wait ו־trading_approved=false. אין להקל בבדיקות כדי להציג תוצאת מעבדה.
+- [מעבדת v24.2.3](https://github.com/MaorBuskila/TradingAgents/blob/55eb7e7d5604dd657ca73bf4ec11eddaeb8bd6fb/cloud243/index.mjs#L6-L41) שומרת ב־R2 לפי v243/priceId/run. קריאת MCP מחזירה JSON בתוך content[0].text. קריאה למזהה חסר מחזירה open עם revision אפס. [v24.3.2](https://github.com/MaorBuskila/TradingAgents/blob/55eb7e7d5604dd657ca73bf4ec11eddaeb8bd6fb/cloud2432/dev.patch#L9-L45) מוסיף כלי בדיקת כיסוי Tauric ב־Dev. לא נמצא חיבור שמפרסם את תוצאת המעבדה לדוח הקיים.
+
+### חוזה קריאה מוצע · תלות במסלול ENGINE
+
+| משמעות | v23.20 | [דוגמת NVDA ב־v24](https://github.com/MaorBuskila/TradingAgents/blob/55eb7e7d5604dd657ca73bf4ec11eddaeb8bd6fb/cloud243/result.json#L1-L73) | כלל תצוגה |
+|---|---|---|---|
+| זהות | symbol, day | input.symbol, input.priceId, run, revision | להפריד בין run_id חיצוני ל־readback.run. לבקש שיוך מפורש ליום ולמניה |
+| זמן ומקור | analysis.observedAt, day, קישורי דוחות | input.source, basis, bars, history[].created | להפריד יום מסחר, זמן תמונת הנתונים וזמן צעד. אין להסיק זמן תמונה מזמן הצעד |
+| התקדמות | דוח מלא או null | status, history, evidence כמספר | להציג צעדים זמינים, להבחין בין חסר, פעיל, חלקי, הושלם ושגיאה. אין להסיק מספר סוכנים ממספר הראיות |
+| החלטה | gate, trading_approved, analysis.reports | input.gate והיסטוריית תשובות ללא דוח תפקידים מובנה | completed מתאר סיום ריצה בלבד. אין להציג החלטת מנהל או 12 דוחות ללא נתונים מאומתים |
+
+המתאם המוצע דורש תיאום נפרד עם ENGINE. עליו לאמת משתמש, להחזיר שדות תצוגה בלבד, להבחין בין ריצה חסרה לחדשה ולתמוך באיתור ריצה לפי מניה ויום. אין לחשוף מפתחות, checkpoint או פעולת step לדפדפן.
+
+### סקירת PRs והחלטות
+
+- [1762 · server.ts](https://github.com/imanghaniabadi1366/TradingAgents/blob/4b565e746e34c2ac2e71b1e129c395aa3966aeeb/src/web/server.ts#L232-L249) מציג אירועי SSE ומקורות. ניתוק מבטל צעד וזהות הסוכן נגזרת מפיצול מחרוזת. לציר המחקר נחוצים מזהים יציבים ויכולת לפתוח מחדש ריצה שמורה.
+- [1717 · web.js](https://github.com/evetnelsonchung-max/TradingAgents/blob/690ad572da9d7003600f451d40497e9c24c3fcdc/cli/static/web.js#L24-L41) מדגים מצבי תור וקישור לדוח. הבדיקות החוזרות כל שתי שניות אינן מוגבלות בזמן והאינדקס בזיכרון. אם יידרש רענון יש להגביל אותו ולבטל במעבר מניה.
+- [1494 · Streamlit](https://github.com/ssule/TradingAgents/blob/0a01f1e0b5218437120f96c189996776b9892467/streamlit_app.py#L255-L280) מציג החלטה לפני פירוט מתקפל. העיקרון כבר קיים. תלות בקבצים מקומיים ושינויים בלקוחות המודלים חורגים מתחום ה־UI.
+
+### אימות והמשך
+
+1. הורצה שאילתת stockReview המקורית ב־SQLite בזיכרון עם נתונים סינתטיים. לשני דוחות NVDA מ־23 ו־24 בדצמבר הוחזר 24 גם כשנקודת המוצא היא תדריך 23. רשומה ללא אישור מ־25 סוננה. AAPL הוחזרה בנפרד ו־MSFT ללא רשומה החזירה אפס שורות. הבדיקה מכסה SQL בלבד.
+2. נבדק readback שמור של auto243a. יש 5 צעדים ו־4 ראיות. חסרים במבנה העליון symbol, day, gate, trading_approved ו־analysis הדרושים ל־StockReview. לא בוצעו בדיקת דפדפן חיה, הרצת מנוע או פריסה.
+3. UI-003 מוצע תחילה ללא שינוי שרת. לשמור את יום התדריך ולצרוך את analysis מתוך תשובת day הקיימת רק לאחר בדיקת יום, סימול, אישור ותפקידים. בהיעדר התאמה להציג שאין דוח לאותו יום עם אפשרות מפורשת לעבור לעדכני. לבדוק מעבר מהיר בין מניות, טעינה מחדש, חזרה לארכיון ושני דוחות לאותה מניה. חיבור ריצות v24 יישאר משימה נפרדת.
