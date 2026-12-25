@@ -1,0 +1,15 @@
+--- a/src/compute/optimize.ts
++++ b/src/compute/optimize.ts
+@@ -186,10 +186,10 @@
+         worst = i;
+       }
+     });
+-    if (worst < 0) return w;
++    if (worst < 0) return projectCapped(w, cap);
+     held[worst] = "free";
+   }
+-  return w;
++  return projectCapped(w, cap);
+ }
+ 
+ /** Whether a weight is free or held at a bound in the active-set method. */

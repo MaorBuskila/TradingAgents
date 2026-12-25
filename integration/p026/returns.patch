@@ -1,0 +1,22 @@
+--- a/src/compute/correlation.ts
++++ b/src/compute/correlation.ts
+@@ -44,7 +44,18 @@
+       };
+     }
+   }
+-  const prepared = of === "returns" ? columns.map(simpleReturns) : columns;
++  // Only computed returns can acquire this division noise. Leave levels alone.
++  const prepared = of === "returns" ? columns.map((column) => {
++    const values = simpleReturns(column);
++    let lo = Infinity;
++    let hi = -Infinity;
++    for (const value of values) {
++      lo = Math.min(lo, value);
++      hi = Math.max(hi, value);
++    }
++    const noise = 4 * Number.EPSILON * Math.max(1, Math.abs(lo), Math.abs(hi));
++    return hi - lo <= noise ? values.fill(0) : values;
++  }) : columns;
+   return {
+     of,
+     observations,

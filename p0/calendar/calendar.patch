@@ -1,0 +1,23 @@
+--- a/src/tools/indicators.ts
++++ b/src/tools/indicators.ts
+@@ -103,7 +103,7 @@
+       const to = dates.at(-1);
+       if (!to) throw new ToolRefusalError(`${bars.symbol}: the result has no closes`);
+       if (from && from > to) {
+-        throw new ToolRefusalError(`from ${from} is after the last session, ${to}`);
++        throw new ToolRefusalError(`from ${from} is after the last usable close, ${to}`);
+       }
+       const start = from ? dates.findIndex((date) => date >= from) : 0;
+       const { columns, results } = indicatorsOf(
+@@ -127,6 +127,11 @@
+           facts_from: dates[start] as string,
+           notes: [
+             ...prepared.notes,
++            ...(kept.length < bars.closes.length
++              ? [
++                  `${bars.symbol}: rows omitted for missing close: ${bars.closes.length - kept.length} (latest: ${bars.dates[bars.closes.lastIndexOf(null)]}). This does not establish an exchange closure.`,
++                ]
++              : []),
+             ...basisNotes([prepared]),
+             // technicals gives the source's stochastic, a different variant under the same name.
+             ...(results.some((result) => "name" in result && result.name === "stochastic")
