@@ -1,0 +1,43 @@
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smart Money · SM-006</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fa;color:#15263b;max-width:1050px;margin:auto;padding:16px;font:16px/1.6 Arial,sans-serif}header{background:#112943;color:white;padding:22px;border-radius:15px}section{background:white;border-radius:14px;padding:16px;margin:14px 0;border:1px solid #dae4ee}h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(25px,4vw,39px);line-height:1.2}h2{font-size:21px}small,footer{color:#50637a}header small{color:#8ce0ce;letter-spacing:2px}select{max-width:100%;font:inherit;padding:6px;border:1px solid #b0becb;color:#10233c;background:white;border-radius:7px}table{border-collapse:collapse;min-width:100%;font-size:14px;text-align:right}td,th{padding:9px 7px;border-bottom:1px solid #e3e9ef;white-space:nowrap}th{background:#eaf0f6}td:not(:first-child){direction:ltr;text-align:center;font-variant-numeric:tabular-nums}th:not(:first-child){text-align:center}td:first-child{position:sticky;right:0;background:white;white-space:normal;min-width:140px;max-width:240px}tr.ref td{background:#e3f4f2;font-weight:bold}.scroll{overflow:auto}svg{width:100%;direction:ltr}.gain{color:#007560}.loss{color:#b2393b}summary{cursor:pointer;font-weight:bold}a{color:#19557b}
+</style><header><small>SMART MONEY &nbsp; / &nbsp; SM-006</small>
+<h1>מה קרה אחרי פרסום דוחות המוסדיים?</h1>3 בינואר 2022 עד 24 בדצמבר 2026 · 1,250 ימי מסחר · דולר ארה״ב</header>
+<section><h2>התשואה הגבוהה ביותר הגיעה עם ריכוזיות גבוהה</h2>
+<p>באסטרטגיית צבירה נטו, בשבעה מחזורי השקעה כל התיק הושקע במניה אחת. הגבלת המשקל ל־20% במועד הכניסה הורידה את התשואה המצטברת מ־343.1% ל־97.4%. גם עם התקרה הירידה המרבית הייתה 39.3% מול 24.5% במדד.</p>
+<select id="pick" aria-label="אסטרטגיה"></select><div id="chart"></div>
+<div id="legend"></div><div class="scroll" id="annual"></div><small>שווי התחלתי של 100 דולר. 2022 ו־2026 הן שנים חלקיות. קו ירוק לאסטרטגיה וכחול למדד S&P 500 כולל דיבידנדים.</small></section>
+<section><h2>תוצאות התיקים לאורך כל התקופה</h2><div class="scroll" id="strategies"></div>
+<p>הפער מוצג בנקודות אחוז. שארפ מחושב מתשואות יומיות בריבית חסרת סיכון אפס. ירידה מרבית נמדדת משיא לשפל לפי סגירות יומיות.</p>
+<details><summary>איך נבחרו המניות?</summary>
+<ul><li>צבירה נטו 4+ דורשת שלפחות ארבעה מנהלים יותר הגדילו משהקטינו את הכמות. בכניסה משותפת נדרשים שלושה מנהלים שעברו מאפס לכמות חיובית. ההשוואה נעשתה 50 יום מתום הרבעון. המשקל שווה בין הניירות. בגרסה המוגבלת היתרה מושקעת במדד.</li>
+<li>בכל אסטרטגיה אישית הוקצו בתחילה חלקים שווים ל־30 מנהלים. כל חלק מתעדכן לפי תאריך הדוח של המנהל. שלוש הגדולות הן עד שלוש האחזקות המנייתיות הגדולות לפי שווי מדווח במשקל שווה.</li>
+<li>כניסה חדשה והגדלה בוחרות בכל פעם את האחזקה בעלת השווי המדווח הגבוה ביותר בקבוצה המתאימה. בהגדלה בירידה נדרש גם שהמניה ירדה ברבעון המדווח. לא מחליפים בחירה פסולה במניה הבאה.</li></ul></details></section>
+<section><h2>דירוג חיקוי שלוש האחזקות הגדולות</h2><p>רק 8 מתוך 26 התיקים המדורגים עברו את המדד. התוצאות משקפות את כלל החיקוי. הן אינן תשואות הקרנות בפועל. הכיסוי הוא מספר הבחירות שתומחרו מתוך כלל הבחירות.</p><div id="managers" class="scroll"></div>
+<details><summary>ארבעה מנהלים ללא כיסוי מספיק לדירוג</summary><div class="scroll" id="limited"></div></details>
+<small>נדרשו 12 רבעונים לפחות עם נתונים ותמחור של 80% לפחות מהבחירות. חלק לא פעיל עוקב אחרי המדד.</small></section>
+<section><h2>האם האות הבודד הקדים את המדד?</h2>
+<p>ממוצע וחציון של הפער בנקודות אחוז לכל נייר ביחס למדד באותם תאריכים. תקופות חופפות ואותות חוזרים תלויים זה בזה. אלה תוצאות של אירועים בודדים, בנפרד מהתיקים המתגלגלים.</p><select id="h" aria-label="אופק בימים"><option>30</option><option selected>90</option><option>180</option><option>365</option></select> ימים<div id="horizons" class="scroll"></div></section>
+<section><details><summary>פירוט מחזורי צבירה נטו 4+</summary><div id="rounds" class="scroll"></div><small>הסימון ^SP500TR מציין חשיפה למדד. תשואות המחזור מקורבות לפי שווי התיק בתאריכי ההחלפה.</small></details></section>
+<section><h2>גבולות הבדיקה</h2><p>20 רבעוני דיווח מסוף 2021 עד ספטמבר 2026. הרבעון הראשון משמש בסיס לשינוי. נכללו 481 השוואות פעילות מתוך 570. תיקון מאוחר נלקח בחשבון רק אם כבר פורסם במועד ההחלטה. הכניסה בסגירה הבאה אחרי יום ההגשה או מועד ההשוואה המשותף. עלות של 0.1% לכל כיוון במניות, ללא מס ועלויות של החזקת המדד.</p>
+<p>המדגם נבחר בדיעבד לפי רציפות דיווח. מיפוי הסימולים בדיעבד, מחיקות ממסחר ופעולות חברה עלולים להטות את התוצאות. מתוך 1,593 בחירות בשלוש הגדולות, 68 חסרו מחיר שימושי. חלקן הוצמד למדד. אין כאן בדיקה עצמאית מחוץ למדגם.</p>
+<footer><a href="https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets">SEC 13F</a> · SEC N-PORT · <a href="https://finance.yahoo.com/quote/%5ESP500TR/history/">Yahoo Finance</a> · שערי סגירה מתואמים</footer></section>
+<script>
+const d=PAYLOAD, el=id=>document.getElementById(id), idx='^SP500TR', names={Net4:'צבירה נטו 4+',Net4Cap:'צבירה עם תקרת 20%',Top3:'שלוש הגדולות',Increase:'הגדלה',Dip:'הגדלה בירידה',New:'כניסה חדשה',Joint3:'כניסה משותפת', [idx]:'S&P 500 TR'};
+const pct=v=>(+v).toFixed(1)+'%',num=v=>(+v).toFixed(2),delta=v=>'<b class="'+(v>=0?'gain':'loss')+'">'+(+v).toFixed(1)+'</b>';
+function table(id,cols,rows){el(id).innerHTML='<table><thead><tr>'+cols.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r[0]===names[idx]?'ref':'')+'">'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const metric=r=>[pct(r.total_pct),delta(r.excess_pp),pct(r.cagr_pct),num(r.sharpe),pct(r.drawdown_pct)],cols=['מצטברת','פער','שנתית','שארפ','ירידה מרבית'];
+table('strategies',['אסטרטגיה',...cols],d.strategies.map(r=>[names[r.name],...metric(r)]));
+for(const id of ['managers','limited'])table(id,['מנהל','מצטברת','פער','ירידה מרבית','שארפ','רבעונים','כיסוי'],d.managers.filter(r=>(r.grade==='rank')===(id==='managers')).map((r,i)=>[(id==='managers'?(i+1)+'. ':'')+'<bdi>'+r.name+'</bdi>',pct(r.total_pct),delta(r.excess_pp),pct(r.drawdown_pct),num(r.sharpe),r.quarters,r.used+'/'+r.slots]));
+function horizons(){table('horizons',['אות','אירועים','ממוצע','חציון','עברו את המדד'],d.horizons.filter(r=>r.calendar_days===el('h').value).map(r=>[names[r.name],r.n,delta(r.mean_pp),delta(r.median_pp),pct(r.beat_pct)]))}
+el('h').onchange=horizons;horizons();
+table('rounds',['כניסה','ניירות','תיק','מדד'],d.intervals.filter(r=>r.name==='Net4').map(r=>[r.entry,r.targets,pct(r.approx_pct),pct(r.index_pct)]));
+for(let key in names)if(key!==idx)el('pick').add(new Option(names[key],key));
+function chart(){
+let k=el('pick').value,n=d.nav,m=Math.ceil(Math.max(...n.flatMap(r=>[+r[k],+r[idx]]))),s='<svg viewBox="0 0 700 245" role="img" aria-label="שווי היסטורי בדולרים">';
+for(let i=0;i<=4;i++)s+='<path d="M45 '+(210-48*i)+' h640" stroke="#d6e0e7"/><text x="1" y="'+(215-48*i)+'">'+Math.round(i*m*25)+'</text>';
+for(let [j,c] of [[idx,'#315688'],[k,'#00876e']])s+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" points="'+n.map((r,i)=>[45+i*640/(n.length-1),210-192*r[j]/m].join(',')).join(' ')+'"/>';
+let prev=n[0],rows=[];for(let yr=2022;yr<=2026;yr++){let last=n.filter(r=>r.date.startsWith(yr)).pop();s+='<text x="'+(48+126*(yr-2022))+'" y="235">'+yr+'</text>';rows.push([yr,pct(100*(last[k]/prev[k]-1)),pct(100*(last[idx]/prev[idx]-1))]);prev=last}
+el('chart').innerHTML=s+'</svg>';el('legend').textContent='שווי סופי בדולרים · '+names[k]+' '+num(100*prev[k])+' | מדד '+num(100*prev[idx]);table('annual',['שנה','אסטרטגיה','מדד'],rows)}
+el('pick').onchange=chart;chart()
+</script></html>
