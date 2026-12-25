@@ -1,0 +1,25 @@
+--- a/src/tools/company.ts
++++ b/src/tools/company.ts
+@@ -181,10 +181,21 @@
+       ).flatMap(([name, part]) =>
+         part.status === "rejected" ? [`${name}: not available (${oneLine(errorText(part.reason))})`] : [],
+       );
++      // JSON exponents can overflow even when the payload parses. Keep other estimates intact.
++      const consensus = analyst.status === "fulfilled" ? { ...analyst.value.data } : null;
++      if (consensus) {
++        for (const key of ["target_low_price", "target_high_price", "target_mean_price", "target_median_price"]) {
++          const value = consensus[key];
++          if (typeof value === "number" && !Number.isFinite(value)) {
++            delete consensus[key];
++            unavailable.push(`analyst.${key}: non-finite price omitted`);
++          }
++        }
++      }
+       return {
+         payload: {
+           symbol,
+-          analyst: analyst.status === "fulfilled" ? analyst.value.data : null,
++          analyst: consensus,
+           calendar: calendar.status === "fulfilled" ? calendar.value.data : null,
+           unavailable,
+         },
