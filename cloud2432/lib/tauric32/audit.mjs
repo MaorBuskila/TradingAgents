@@ -40,20 +40,40 @@ export function compare(s,h,t,local){
  maxCloseGapPct:round(Math.max(...gaps)),volumePairs:volumes.length,maxVolumeGapPct:round(Math.max(...volumes)),
  technicalDate:date(t?.through),ind}
 }
+const counter=x=>Number.isSafeInteger(x)&&x>=0
 function usage(x){
  const get=id=>x?.account?.pools?.find(p=>p.id===id)
  const d=get('data'),a=get('ai')
  // Data is charged per successful response. If held is omitted, keep a full
  // extra audit in reserve. Never infer an available AI balance.
  const reserve=d?.held==null?bound:d.held
- if(![d?.used,reserve,d?.allowance,a?.used].every(v=>Number.isFinite(v)&&v>=0))throw Error('quota')
+ if(![d?.used,reserve,d?.allowance,a?.used].every(counter))throw Error('quota')
  return {data:d.used,ai:a.used,held:num(d.held),remaining:d.allowance-d.used-reserve}
+}
+function verifyHistory(report){
+ const start=report.stages?.[0]?.before
+ if(!counter(start?.data)||!counter(start?.ai))return {error:'missing_audit'}
+ if(!Array.isArray(report.stages)||report.stages.length!==stages.length)return {error:'missing_audit'}
+ let floor=start.data
+ for(const stage of report.stages){
+   for(const point of [stage?.before,stage?.after]){
+     if(!counter(point?.data)||point.data<floor||point.ai!==start.ai||
+        point.data-start.data>=ceiling)return {error:'meter_conflict'}
+     floor=point.data
+   }
+ }
+ return {floor}
 }
 export async function audit(env,local,send=fetch){
  const bucket=env.BUCKET,key=env.TAURIC_KEY?.trim()
  if(!bucket||!key||bound>ceiling)return {error:'configuration'}
  const cached=await bucket.get(bucketKey+'report')
- if(cached)return {...await cached.json(),cached:true}
+ if(cached){
+   const report=await cached.json()
+   if(report?.status==='finished'&&(verifyHistory(report).error||report.instrumentKey!=='security:NVDA'))
+     return {status:'stopped',error:'unverified_cache',cached:true}
+   return {...report,cached:true}
+ }
  const ticket=await bucket.put(bucketKey+'reserved',String(bound),{onlyIf:{etagDoesNotMatch:'*'}})
  if(!ticket)return {error:'already_reserved'}
  const out={bound,ceiling,stages:[],coverage:{},prices:{},http:{},attempts:0,trading_approved:false}
@@ -71,11 +91,16 @@ export async function audit(env,local,send=fetch){
  try{
   for(const [i,list] of stages.entries()){
    const before=usage(await get('before'+i,'/account/usage?limit=1'))
+   const prior=out.stages.at(-1)?.after
+   if(prior&&(before.data<prior.data||before.ai!==prior.ai))throw Error('counter')
    out.lastMeter=before
    if(before.remaining<list.length+3||before.data-(out.stages[0]?.before.data??before.data)+list.length+3>ceiling)throw Error('quota')
    const data={}
    for(let n=0;n<list.length;n+=3)await Promise.all(list.slice(n,n+3).map(async k=>{data[k]=await get(k,routes[k])}))
    if(i===1){
+    if(data.financials?.instrument?.key!=='security:NVDA'||
+       data.filings?.instrument?.key!=='security:NVDA')throw Error('unverified instrument')
+    out.instrumentKey=data.financials.instrument.key
     const c=out.coverage,filing=rows(data.filings)[0],article=rows(data.news)[0],series=rows(data.series)[0]
     const acc=filing?.accession
     if(typeof acc==='string'&&/^\d{10}-\d{2}-\d{6}$/.test(acc)){
@@ -94,7 +119,10 @@ export async function audit(env,local,send=fetch){
     Object.assign(c,{news:rows(data.news).length,sentiment:rows(data.news).filter(r=>r.annotations?.sentiment!=null).length,holders:rows(data.holders).length,analysts:num(data.analyst?.number_of_analysts),target:num(data.analyst?.target_mean_price),profile:!!data.profile?.sector,actions:rows(data.actions).length,curve:rows(data.curve).length,screen:rows(data.market).length,series:rows(data.series).length,financialConcepts:rows(data.financials).filter(x=>x.values?.length).length})
     for(const tag of ['Assets','NetIncomeLoss','RevenueFromContractWithCustomerExcludingAssessedTax','Revenues']){
       const v=rows(data.financials).find(x=>x.key==='us-gaap:'+tag)?.values?.[0]
-      if(v?.unit?.currency==='USD'&&v.unit.kind==='currency'&&!v.unit.per&&num(v.unit.multiplier)>0&&num(v.value)!==null)c[tag]={end:date(v.period?.end),start:date(v.period?.start),value:v.value*v.unit.multiplier}
+      if(v?.unit?.currency==='USD'&&v.unit.kind==='currency'&&!v.unit.per&&num(v.unit.multiplier)>0&&num(v.value)!==null){
+        const value=v.value*v.unit.multiplier
+        if(Number.isFinite(value))c[tag]={end:date(v.period?.end),start:date(v.period?.start),value}
+      }
     }
    }else{
     for(const s of i===0?names.slice(0,1):names.slice(1)){
@@ -113,13 +141,37 @@ export async function audit(env,local,send=fetch){
  return out
 }
 
-// One separately reserved, period-specific reconciliation; never replay the main run.
+// One separately reserved, period-specific reconciliation. Never replay a cached run.
+const secTags=['Assets','Revenues','NetIncomeLoss']
+function checkedSupplement(out,accession,start){
+ return out?.status==='complete'&&out.accession===accession&&
+   out.aiDelta===0&&counter(out.dataDelta)&&
+   counter(out.dataBefore)&&counter(out.dataAfter)&&
+   out.dataBefore>=start.data&&out.dataBefore-start.data<ceiling&&
+   out.dataAfter-out.dataBefore===out.dataDelta&&out.dataAfter-start.data<=ceiling&&
+   out.aiBefore===start.ai&&out.aiAfter===start.ai&&
+   secTags.every(tag=>Number.isFinite(out.facts?.[tag]))
+}
 export async function reconcile(env,send=fetch){
- const store=env.BUCKET,key=env.TAURIC_KEY?.trim(),prefix=bucketKey+'sec/'
- const cached=await store.get(prefix+'result')
- if(cached)return {...await cached.json(),cached:true}
+ const store=env?.BUCKET,key=env?.TAURIC_KEY?.trim(),prefix=bucketKey+'sec/'
+ if(!store)return {error:'missing_audit'}
  const report=await (await store.get(bucketKey+'report'))?.json()
- if(!key||report?.status!=='finished'||report.attempts>30||bound+3>ceiling)return {error:'missing_audit'}
+ const accession=report?.coverage?.filing?.accession,start=report?.stages?.[0]?.before
+ if(report?.status!=='finished'||!counter(report.attempts)||report.attempts>bound||
+    !counter(start?.data)||!counter(start?.ai)||bound+3>ceiling)return {error:'missing_audit'}
+ if(typeof accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(accession))return {error:'invalid_accession'}
+ if(report.instrumentKey!=='security:NVDA')return {error:'unverified_instrument'}
+ const {floor,error}=verifyHistory(report)
+ if(error)return {error}
+ const cached=await store.get(prefix+'result')
+ if(cached){
+   // Older results lack the counters required to verify the cumulative cap.
+   const result=await cached.json()
+   return checkedSupplement(result,accession,start)&&result.dataBefore>=floor&&
+     result.instrumentKey==='security:NVDA'?{...result,cached:true}:
+     {status:'stopped',error:'unverified_cache',cached:true}
+ }
+ if(!key)return {error:'missing_audit'}
  if(!await store.put(prefix+'lock','3',{onlyIf:{etagDoesNotMatch:'*'}}))return {error:'reserved'}
  const http=[]
  async function read(path){
@@ -131,17 +183,30 @@ export async function reconcile(env,send=fetch){
  const out={http,facts:{}},meter='/account/usage?limit=1'
  try{
    const before=usage(await read(meter))
-   if(before.remaining<1||before.data-report.stages[0].before.data>=ceiling||before.ai!==report.stages[0].before.ai)throw Error('budget')
+   if(!counter(before.data)||before.data<floor||before.remaining<1||
+      before.data-start.data>=ceiling||before.ai!==start.ai)throw Error('budget')
    const result=await read(sec+'financials?concepts=us-gaap%3AAssets%2Cus-gaap%3ARevenues%2Cus-gaap%3ANetIncomeLoss&period_type=quarterly&limit=2')
    const after=usage(await read(meter))
    out.dataDelta=after.data-before.data
    out.aiDelta=after.ai-before.ai
-   for(const tag of ['Assets','Revenues','NetIncomeLoss']){
-    const v=rows(result).find(x=>x.key==='us-gaap:'+tag)?.values?.find(x=>x.accession===report.coverage.filing?.accession&&x.period?.end==='2026-10-25'&&(tag==='Assets'?x.period.start==null:x.period.start==='2026-07-27'))
-    if(v?.unit?.currency==='USD'&&v.unit.kind==='currency'&&!v.unit.per&&num(v.unit.multiplier)>0&&num(v.value)!==null)out.facts[tag]=v.value*v.unit.multiplier
+   Object.assign(out,{dataBefore:before.data,dataAfter:after.data,aiBefore:before.ai,aiAfter:after.ai,accession})
+   if(!counter(after.data)||after.remaining<0||out.aiDelta!==0||
+      !counter(out.dataDelta)||after.data-start.data>ceiling)throw Error('counter')
+   if(result?.instrument?.key!=='security:NVDA')throw Error('unverified instrument')
+   out.instrumentKey=result.instrument.key
+   for(const tag of secTags){
+    const matches=rows(result).filter(x=>x?.key==='us-gaap:'+tag)
+      .flatMap(x=>Array.isArray(x.values)?x.values:[])
+      .filter(v=>v?.accession===accession&&v.period?.end==='2026-10-25'&&
+        (tag==='Assets'?v.period.start==null:v.period.start==='2026-07-27'))
+    if(matches.length!==1)continue
+    const [v]=matches
+    if(v.unit?.currency!=='USD'||v.unit.kind!=='currency'||v.unit.per||
+       !(num(v.unit.multiplier)>0)||num(v.value)===null)continue
+    const scaled=v.value*v.unit.multiplier
+    if(Number.isFinite(scaled))out.facts[tag]=scaled
    }
-   out.accession=report.coverage.filing?.accession
-   out.status=Object.keys(out.facts).length===3?'complete':'partial'
+   out.status=Object.keys(out.facts).length===secTags.length?'complete':'partial'
  }catch{out.status='stopped'}
  await store.put(prefix+'result',JSON.stringify(out))
  return out
