@@ -54,14 +54,11 @@ export async function brief(db,day,now=Date.now()){
     return saved?{...saved,archived:true}:null
   }
   const b=await current(db,now)
-  if(b.selected){
-    const cached=await load(db,b.day)
-    if(cached?.analysis&&cached.selected===b.selected&&cached.previous===b.previous&&
-      JSON.stringify(cached.rows)===JSON.stringify(b.rows)&&Date.parse(cached.analysis.observedAt)<=now)
-      b.analysis=cached.analysis
-  }
+  const cached=await load(db,b.day)
+  const matching=cached&&cached.previous===b.previous&&JSON.stringify(cached.rows)===JSON.stringify(b.rows)&&
+    (!cached.analysis||Date.parse(cached.analysis.observedAt)<=now)&&(!cached.context||Date.parse(cached.context.asOf)<=now)
   const prior=await db.prepare("SELECT day FROM ta_morning14 WHERE day<? AND digest IN (?, 'daily17') ORDER BY day DESC LIMIT 1").bind(b.day,approved).first()
-  return {...b,archiveDay:prior?.day??null}
+  return {...(matching?cached:b),archiveDay:prior?.day??null}
 }
 
 // Stock-specific lookup is independent of today's scan result. Only approved,

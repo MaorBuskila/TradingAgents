@@ -69,3 +69,25 @@ test('changed prices stop a pending graph',async t=>{
  deps.inputs=async()=>({price:{priceId:'changed'}})
  assert.equal((await run()).error,'snapshot_changed')
 })
+
+test('v23.18 freezes an event selection across all 12 steps even if the technical scan is quiet',async t=>{
+ const {b,DB,deps,run}=fixture(t)
+ const top=b.top
+ b.selected=null;b.top=[]
+ let calls=0
+ deps.screen=async()=>{calls++;return {...b,selected:'NVDA',top,context:{asOf:new Date(deps.now).toISOString()}}}
+ deps.supplement=async packet=>({...packet,evidence:[...packet.evidence,{ref:'E14',role:'news',data:{items:[]}}]})
+ let step=await run()
+ for(const role of ROLES){
+   assert.equal(step.request.id,role)
+   const report=role==='portfolio_manager'?{rating:'Hold',executive_summary:'Test [E1]',investment_thesis:'Test'}:
+    role==='trader'?{action:'Hold',reasoning:'Test [E1]'}:
+    role==='research_manager'?{recommendation:'Hold',rationale:'Test [E1]',strategic_actions:'Test'}:
+    role==='news'?'Test [E14]':['social','fundamentals'].includes(role)?'Insufficient evidence':'Test [E1]'
+   step=await run({role,key:step.key,worker:'worker-'+role,report})
+ }
+ assert.equal(step.status,'complete')
+ assert.equal((await run()).symbol,'NVDA')
+ assert.equal(calls,1)
+ assert.equal((await brief(DB,b.day)).analysis.supported,10)
+})

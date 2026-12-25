@@ -1,3 +1,4 @@
+import {screen,supplement} from '../v18/context.mjs'
 import {current} from './brief.mjs'
 import {names,present} from './review.mjs'
 import {ROLES,roleAudit,roleRequest} from '../alpaca/agents.mjs'
@@ -8,7 +9,7 @@ import {bundle13} from '../research13/bridge.mjs'
 const complete='daily17'
 const get=(db,day)=>db.prepare('SELECT digest,snapshot FROM ta_morning14 WHERE day=?').bind(day).first()
 const result=b=>({status:b.selected?'complete':'quiet',day:b.day,covered:b.covered,symbol:b.selected,
-  reports:b.analysis?.reports.length??0,summary:b.analysis?.summary,top:b.top.map(t=>t.symbol),trading_approved:false})
+  reports:b.analysis?.reports.length??0,regime:b.context?.macro?.summary,reasons:b.top[0]?.reasons,summary:b.analysis?.summary,top:b.top.map(t=>t.symbol),trading_approved:false})
 const request=(state,key)=>{
   const {bundle,outputs}=state
   const role=ROLES[Object.keys(outputs).length]
@@ -42,18 +43,20 @@ function finish(state,audit,now){
 // market inputs or upstream reports are accepted from the caller.
 export async function advance(env,args={},deps={}){
   const db=env.DB,now=deps.now??Date.now()
-  const b=await (deps.scan??current)(db,now)
+  let b=await (deps.scan??current)(db,now)
   if(b.covered!==50)return {status:'incomplete',day:b.day,missing:b.missing}
   let row=await get(db,b.day)
   if(!row){
     if(Object.keys(args).length)return {error:'stale_step'}
+    if(deps.screen||!deps.scan)b=await (deps.screen??screen)(env,b,now)
     let data=b,key=complete
     if(b.selected){
       const collected=await (deps.sample??sample)(env,b.selected)
       if(!['stored','cached'].includes(collected.status))return {error:'research_unavailable',reason:collected.status}
-      const bundle=await (deps.bundle??bundle13)(env,b.selected)
+      let bundle=await (deps.bundle??bundle13)(env,b.selected)
       if(bundle.day!==b.day||bundle.symbol!==b.selected||bundle.latest.close!==b.top[0].close||
         Math.abs(bundle.indicators.close_50_sma-b.top[0].ma50)>1e-7)return {error:'snapshot_changed'}
+      if(b.context)bundle=await (deps.supplement??supplement)(bundle,b)
       key='pending17-'+crypto.randomUUID()
       data={b,bundle,outputs:{},workers:{}}
     }
@@ -63,13 +66,13 @@ export async function advance(env,args={},deps={}){
   }
   const state=JSON.parse(row.snapshot)
   if(row.digest===complete){
-    if(b.selected!==state.selected||JSON.stringify(b.rows)!==JSON.stringify(state.rows))return {error:'snapshot_changed'}
+    if(JSON.stringify(b.rows)!==JSON.stringify(state.rows))return {error:'snapshot_changed'}
     return result(state)
   }
   if(!row.digest.startsWith('pending17-'))return {status:'archived',day:b.day}
   const {bundle,outputs,workers}=state
-  if(b.selected!==bundle.symbol||JSON.stringify(b.rows)!==JSON.stringify(state.b.rows)||
-    (await (deps.inputs??inputs)(env,b.selected)).price.priceId!==bundle.price.priceId)return {error:'snapshot_changed'}
+  if(state.b.selected!==bundle.symbol||JSON.stringify(b.rows)!==JSON.stringify(state.b.rows)||
+    (await (deps.inputs??inputs)(env,bundle.symbol)).price.priceId!==bundle.price.priceId)return {error:'snapshot_changed'}
   if(!Object.keys(args).length)return request(state,row.digest)
   const {key,role,worker,report}=args
   if(key!==row.digest||role!==ROLES[Object.keys(outputs).length])return {error:'stale_step'}

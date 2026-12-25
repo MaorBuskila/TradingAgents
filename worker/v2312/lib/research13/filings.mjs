@@ -54,6 +54,29 @@ async function read(url,ua,fetchImpl,cap){
     throw Error(ctl.signal.aborted?'timeout':errors.has(e?.message)?e.message:e instanceof SyntaxError?'invalid':'unavailable')
   }finally{clearTimeout(timer)}
 }
+// Read current-report notices from the same issuer submissions document.
+// Never infer the substance of an event from the form or item codes alone.
+export function recent8K(raw,symbol,asOf){
+  const r=raw?.filings?.recent
+  if(!Object.hasOwn(ids,symbol)||fmt(raw?.cik)!==fmt(ids[symbol])||
+    !Array.isArray(raw?.tickers)||!raw.tickers.includes(symbol)||!instant(asOf)||
+    !Array.isArray(r?.form)||r.form.length>40000)return []
+  const cutoff=Date.parse(asOf),out=new Map()
+  for(const [i,form] of r.form.entries()){
+    if(form!=='8-K'&&form!=='8-K/A')continue
+    const accepted=r.acceptanceDateTime?.[i],filed=r.filingDate?.[i],accession=r.accessionNumber?.[i]
+    if(!instant(accepted)||!valid(filed)||Date.parse(filed)>cutoff||
+      typeof accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(accession)||out.has(accession))continue
+    const ms=Date.parse(accepted)
+    if(ms>cutoff||ms<cutoff-7*day||(symbol==='XOM'&&ms<Date.parse('2026-07-01')))continue
+    const codes=typeof r.items?.[i]==='string'?r.items[i].slice(0,256):''
+    const items=[...new Set(codes.split(/[,;\s]+/).filter(x=>/^\d\.\d\d$/.test(x)))].slice(0,10)
+    const url='https://www.sec.gov/Archives/edgar/data/'+ids[symbol]+'/'+accession.replaceAll('-','')+'/'+accession+'-index.htm'
+    const title=symbol+' SEC '+form+(items.length?' · '+items.join(', '):'')+' · '+accession
+    out.set(accession,{symbol,source:'SEC',category:'8-K',form,accession,items,title,url,publishedAt:new Date(ms).toISOString(),filed})
+  }
+  return [...out.values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,3)
+}
 function latest(raw,symbol,cik,cutoff){
   if(fmt(raw?.cik)!==cik||!Array.isArray(raw?.tickers)||!raw.tickers.includes(symbol))throw Error('identity_mismatch')
   const r=raw.filings?.recent
@@ -114,7 +137,7 @@ function select(gaap,report,bank,issues){
 export async function filings(symbol,asOf,env,fetchImpl=fetch){
   if(typeof symbol!=='string'||!Object.hasOwn(ids,symbol)||!instant(asOf))throw Error('invalid_request')
   const cik=fmt(ids[symbol]),bank=['JPM','BAC','GS'].includes(symbol)
-  const res={symbol,asOf,cik,status:'missing',filing:null,ageDays:null,facts:{},sources:[],issues:[],
+  const res={symbol,asOf,cik,status:'missing',recent8K:[],filing:null,ageDays:null,facts:{},sources:[],issues:[],
     comparable:false,scope:bank?'bank_single_filing':'single_filing'}
   if(symbol==='XOM'){
     if(Date.parse(asOf)<Date.parse('2026-07-02')){res.issues.push('before_successor');return res}
@@ -135,6 +158,7 @@ export async function filings(symbol,asOf,env,fetchImpl=fetch){
   res.sources.push(source)
   try{
     const sub=await read(source.url,ua,fetchImpl,7*1024*1024)
+    res.recent8K=recent8K(sub,symbol,cutoff)
     const report=latest(sub,symbol,cik,cutoff)
     if(symbol==='XOM'&&report.periodEnd<'2026-07-01')throw Error('no_eligible_report')
     res.filing=report

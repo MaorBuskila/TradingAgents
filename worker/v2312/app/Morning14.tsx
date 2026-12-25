@@ -2,7 +2,9 @@
 
 import {useEffect,useState} from 'react'
 
+type Feed={id:string,status:string}
 type Row={
+  reasons?:string[],score?:number,attention?:{summary:string},stories?:{title:string,url:string,source:string,related:boolean,afterClose:boolean}[],
   symbol:string, close:number, prevClose:number, pct:number, rsi:number, ma50:number, atr:number,
   volRatio:number, cross:'up'|'down'|null, material:boolean, priority:'risk'|'thesis'|'watch',
   why:string, trigger:string
@@ -12,6 +14,7 @@ type Review={
   reports:{id:string,label:string,body:string}[]
 }
 type Brief={
+  context?:{asOf:string,macro:{summary?:string,sources:Feed[]},newsSources:Feed[],socialSources:Feed[],eligible:number,newsCovered:number,attentionCovered:number},
   day:string, previous:string, total:number, covered:number, missing:string[], rows:Row[], top:Row[],
   archiveDay?:string,archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
 }
@@ -31,7 +34,7 @@ function checked(b:Brief){
   const symbols=[...b.rows.map(r=>r.symbol),...b.missing]
   return new Set(symbols).size===b.total&&symbols.every(s=>/^[A-Z]{1,5}$/.test(s))&&
     [...b.rows,...b.top].every(r=>[r.close,r.prevClose,r.pct].every(Number.isFinite))&&
-    b.top.every(r=>b.rows.some(row=>row.symbol===r.symbol&&row.pct===r.pct&&row.close===r.close&&row.material))&&
+    b.top.every(r=>b.rows.some(row=>row.symbol===r.symbol&&row.pct===r.pct&&row.close===r.close&&(row.material||!!(b.context&&r.reasons?.length))))&&
     (b.selected??null)===(b.top[0]?.symbol??null)
 }
 function Move({pct}:{pct:number}){
@@ -107,7 +110,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
   return <section dir="rtl" className="m14" aria-labelledby="m14-title">
     <div className="m14-banner">
       <div>
-        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.17</bdi></div>
+        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.18</bdi></div>
         <h1 id="m14-title">תדריך הבוקר</h1>
         {validDate(b.day)&&validDate(b.previous)&&<div>סגירת <time dateTime={b.day}>{date(b.day)}</time> מול <time dateTime={b.previous}>{date(b.previous)}</time></div>}
       </div>
@@ -117,14 +120,25 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
       <span><bdi>Alpaca SIP</bdi> · מחירי סגירה ללא התאמות</span>
       <span>מחקר בלבד · <bdi>{b.gate}</bdi></span>
     </div>
-    {b.covered>0&&<div className="m14-breadth"><span>{b.rows.filter(r=>r.pct>0).length} עלו</span><span>{b.rows.filter(r=>r.pct<0).length} ירדו</span><span>{b.rows.filter(r=>r.pct===0).length} ללא שינוי</span><b>{b.rows.filter(r=>r.material).length} עברו את הסף</b></div>}
+    {b.covered>0&&<div className="m14-breadth"><span>{b.rows.filter(r=>r.pct>0).length} עלו</span><span>{b.rows.filter(r=>r.pct<0).length} ירדו</span><span>{b.rows.filter(r=>r.pct===0).length} ללא שינוי</span><b>{b.context?.eligible??b.rows.filter(r=>r.material).length} עברו את הסף</b></div>}
+    {b.context&&<div className="m14-context">
+      <strong>מצב השוק</strong><p>{b.context.macro.summary||'אין מספיק נתוני מאקרו.'}</p>
+      <details><summary>מקורות ועדכניות · {local.format(Date.parse(b.context.asOf))}</summary>
+        <p>אירועים נמצאו עבור {b.context.newsCovered} מניות · נתוני עניין עבור {b.context.attentionCovered} מניות</p>
+        {[...b.context.newsSources,...b.context.macro.sources,...b.context.socialSources].map((f,i)=><span key={i}><bdi>{f.id} · {f.status}</bdi>　</span>)}
+      </details>
+    </div>}
     {b.covered===0?<div className="m14-note">אין מספיק נתונים להשוואה בין הסגירות.</div>:<>
       {b.missing.length>0&&<div className="m14-note">נתונים חסרים או ממתינים לבדיקה עבור <bdi>{b.missing.join(', ')}</bdi>.</div>}
-      {b.top.length===0?<div className="m14-note">{b.covered===b.total?'יום שקט ברשימת המעקב. ':''}אף אחת מהמניות שנבדקו לא עברה את סף השינוי. אין מקרה להעמקה.</div>:
+      {b.top.length===0?<div className="m14-note">{b.context?'לפי המקורות הזמינים, ':''}אף אחת מהמניות שנבדקו לא עברה את סף המחקר. אין מקרה להעמקה.</div>:
       <div className="m14-cards">
         {b.top.slice(0,3).map(r=><article key={r.symbol}>
           <div className="m14-line"><Pick symbol={r.symbol} onPick={onPick}/><strong><Move pct={r.pct}/></strong></div>
           <div className="m14-prices">{label[r.priority]} · <bdi dir="ltr">{money.format(r.prevClose)} → {money.format(r.close)}</bdi></div>
+          {r.reasons&&<p><strong>{r.reasons.join(' · ')}</strong></p>}
+          {r.stories?.slice(0,1).map(x=><p key={x.url}><bdi>{x.source}</bdi> · {x.afterClose?'אחרי הסגירה':'עד הסגירה'}{x.related?' · חברה קשורה':''}<br/>
+            {/^https:\/\//.test(x.url)?<a href={x.url} target="_blank" rel="noreferrer"><bdi>{x.title}</bdi></a>:<bdi>{x.title}</bdi>}</p>)}
+          {r.attention&&<p>{r.attention.summary}</p>}
           <p>{r.why}</p>
           <p><strong>לבדיקה</strong> · {r.trigger}</p>
         </article>)}
@@ -133,7 +147,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
       <div className="m14-context">
         <span>רשימת מעקב · שינוי במחיר לבדו אינו מעיד על שינוי בתזה.</span>
         <details><summary>איך נבחרו המניות?</summary>
-          <p>שינוי של 3% לפחות בסגירה, או שינוי של 1.5% לפחות עם חציית ממוצע 50 יום או מחזור של פי 1.5 לפחות מממוצע 20 הימים הקודמים. הדירוג לפי גודל השינוי לשני הכיוונים. אין נתוני החזקות מאומתים בסריקה זו.</p>
+          <p>שינוי של 3% לפחות בסגירה, או שינוי של 1.5% לפחות עם חציית ממוצע 50 יום או מחזור של פי 1.5 לפחות מממוצע 20 הימים הקודמים.  {b.context?'אירוע מהותי, זינוק באזכורים, ירידה בלחץ שוק או השפעה ענפית עשויים להוסיף מועמדות. הדירוג משקלל את האות החזק ביותר ותמיכה מאותות נוספים.':'הדירוג לפי גודל השינוי לשני הכיוונים.'} אין נתוני החזקות מאומתים בסריקה זו.</p>
           <p>המחירים מגיעים מספק אחד. הסריקה מיועדת לבחירת נושא למחקר בלבד. הסימולציות בדוחות אינן הוראות מסחר.</p>
         </details>
       </div>

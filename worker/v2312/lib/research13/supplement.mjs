@@ -70,7 +70,7 @@ export function enrich(record,added){
   }
   const support=added.media?.[symbol]
   const news=support?.asOf===record.asOf&&record.news.status!=='ready'?{...support,mergedAt:added.mediaAt}:record.news
-  return {...record,news,filings:allow?{...archived,reviewedAt:added.asOf}:filings,
+  return {...record,news,filings:allow?{...archived,recent8K:filings?.recent8K??[],reviewedAt:added.asOf}:filings,
     directSEC:{status:filings.status,issues:filings.issues,sources:filings.sources},
     community,tone:tone(news),evidenceAsOf:[record.captured,news.mergedAt,added.asOf,added.panel?.observedAt].filter(Boolean).sort().at(-1)}
 }
