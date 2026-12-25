@@ -1,5 +1,6 @@
 'use client'
 
+import {chartWindow,ma,colors} from './chartWindow'
 import Performance20 from './Performance20'
 import Morning14 from './Morning14'
 import StockReview from './StockReview'
@@ -20,8 +21,6 @@ type StudyData={
 const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:2,minimumFractionDigits:2})
 function day(d?:string|null){return d?d.split('-').reverse().join('.'):'—'}
 const n=(v?:number|null)=>typeof v==='number'&&Number.isFinite(v)?fmt.format(v):'—'
-const ma=[20,50,100,200]
-const colors=['#ffffff','#45d477','#ffa63e','#ff5252']
 const roles:Record<string,string>={
   fundamentals:'דוחות כספיים',market:'ניתוח טכני',news:'חדשות',social:'סנטימנט',bull:'תרחיש חיובי',bear:'תרחיש שלילי',
   research_manager:'מנהל המחקר',trader:'סוחר',aggressive:'סיכון גבוה',conservative:'סיכון נמוך',neutral:'סיכון מאוזן',portfolio_manager:'מנהל התיק',
@@ -40,43 +39,67 @@ function Chart({bars,symbol}:{bars:Omit<Bar,"volume">[],symbol:string}){
  const [hidden,setHidden]=useState<number[]>([])
  const [span,setSpan]=useState(500)
  const [cursor,setCursor]=useState<number|null>(null)
- const prefix=[0]
- for(const b of bars)prefix.push(prefix[prefix.length-1]+b.close)
- const start=Math.max(0,bars.length-span)
- const visible=bars.slice(start)
+ const [candles,setCandles]=useState(false)
+ const {visible,series,canCandle}=chartWindow(bars,span)
+ const showCandles=candles&&canCandle
  const length=visible.length
  const selected=Math.min(Math.max(cursor??length-1,0),length-1)
  const row=visible[selected]
  if(!row)return <div className="st-dark">טרם התקבלו נרות עבור <bdi>{symbol}</bdi></div>
- const series=[1,...ma].map(p=>visible.map((b,i)=>{
-    const end=i+start+1
-    return p===1?b.close:end<p?null:(prefix[end]-prefix[end-p])/p
- }))
  const all=series.flatMap((v,k)=>hidden.includes(k)?[]:v.filter((a):a is number=>a!==null))
- const max=Math.max(...all),min=Math.min(...all),range=max-min||1
- const x=(i:number)=>1000*i/Math.max(1,length-1)
+ if(showCandles)for(const b of visible)all.push(b.low,b.high)
+ const top=Math.max(...all),bottom=Math.min(...all)
+ const pad=top===bottom?Math.max(.01,Math.abs(top)*.01):0
+ const min=bottom-pad,max=top+pad,range=max-min
+ const x=(i:number)=>length===1?500:showCandles?1000*(i+.5)/length:1000*i/(length-1)
  const y=(v:number)=>10+181*(max-v)/range
  return <div className="st-dark">
    <div className="st-line">
     <div className="st-inline"><bdi className="st-price">{symbol}　${n(row.close)}</bdi><bdi>{day(row.day)}</bdi></div>
-    <div className="st-inline">{[60,200,500].map(v=><button key={v} aria-pressed={v===span} onClick={()=>{setSpan(v);setCursor(null)}}>{v} ימים</button>)}</div>
+    <span aria-live="polite">{length} ימי מסחר</span>
    </div>
+   <div className="st-chart-controls">
+    <div className="st-inline" role="group" aria-label="טווח בימי מסחר">{[20,60,200,500].map(v=>
+      <button type="button" key={v} aria-label={'עד '+v+' ימי מסחר'} aria-pressed={v===span}
+        onClick={()=>{setSpan(v);setCursor(null)}}>{v}</button>)}</div>
+    <div className="st-inline" role="group" aria-label="סוג גרף">
+      <button type="button" aria-pressed={!showCandles} onClick={()=>setCandles(false)}>קו סגירה</button>
+      <button type="button" disabled={!canCandle} aria-pressed={showCandles} onClick={()=>setCandles(true)}>נרות</button>
+    </div>
+   </div>
+   {!canCandle&&<div role="status">חסרים נתוני נרות תקינים בטווח זה. מוצג קו סגירה.</div>}
+   {showCandles&&<div className="st-chart-detail">
+     <span>פתיחה <bdi>{n(row.open)}</bdi></span><span>גבוה <bdi>{n(row.high)}</bdi></span>
+     <span>נמוך <bdi>{n(row.low)}</bdi></span><span>סגירה <bdi>{n(row.close)}</bdi></span>
+   </div>}
    <div className="st-plot" dir="ltr">
-    <svg viewBox="0 0 1000 201" preserveAspectRatio="none" aria-label="מחירי סגירה וממוצעים נעים בדולרים" role="img">
+    <svg viewBox="0 0 1000 201" preserveAspectRatio="none" aria-label={symbol+' · '+(showCandles?'נרות':'מחירי סגירה')+' וממוצעים נעים בדולרים'} role="img">
      {[10,55,100.5,146,191].map(v=><path key={v} d={'M0 '+v+'h1000'} vectorEffect="non-scaling-stroke" stroke="#2f4760"/>)}
-     {series.map((s,k)=>hidden.includes(k)?null:<polyline key={k} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={k?1.55:2} stroke={k?colors[k-1]:'#70dbfb'} points={s.map((v,i)=>v===null?'':x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}/>)}
+     {showCandles&&visible.map((b,i)=>{
+       const color=b.close>=b.open?'#61dfb4':'#ff8395'
+       const w=Math.min(36,710/length)
+       return <g key={b.day}>
+         <path d={'M'+x(i)+' '+y(b.high)+'V'+y(b.low)} stroke={color} vectorEffect="non-scaling-stroke"/>
+         <rect fill={color} x={x(i)-w/2} width={w} y={y(Math.max(b.open,b.close))} height={Math.max(1,Math.abs(y(b.open)-y(b.close)))}/>
+       </g>
+     })}
+     {series.map((s,k)=>hidden.includes(k)||(showCandles&&k===0)?null:<polyline key={k} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={k?1.55:2} stroke={k?colors[k-1]:'#70dbfb'} points={s.map((v,i)=>v===null?'':x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}/>)}
      <path d={'M'+x(selected)+' 0v201'} stroke="#a7c9e4" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>
+     <path d={'M'+x(selected)+' '+y(row.close)+'h.01'} stroke="#70dbfb" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
     </svg>
     <div className="st-scale"><span>{n(max)}</span><span>{n((min+max)/2)}</span><span>{n(min)}</span></div>
-    <input type="range" aria-label="בחירת יום מסחר" min="0" max={length-1} value={selected} aria-valuetext={day(row.day)+' $'+n(row.close)} onChange={e=>setCursor(+e.target.value)} onPointerMove={e=>{
+    <input type="range" aria-label="בחירת יום מסחר" min="0" max={length-1} value={selected} aria-valuetext={day(row.day)+' סגירה $'+n(row.close)+(showCandles?' פתיחה '+n(row.open)+' גבוה '+n(row.high)+' נמוך '+n(row.low):'')} onChange={e=>setCursor(+e.target.value)} onPointerMove={e=>{
       if(e.pointerType==='mouse'){const box=e.currentTarget.getBoundingClientRect();setCursor(Math.round((e.clientX-box.left)/box.width*(length-1)))}
     }} onPointerLeave={e=>{if(e.pointerType==='mouse')setCursor(null)}}/>
    </div>
    <div className="st-line st-dates" dir="ltr"><span>{day(visible[0].day)}</span><span>{day(visible[length-1].day)}</span></div>
-   <div className="st-key" dir="ltr"><b style={{color:'#70dbfb'}}>סגירה</b>{ma.map((period,i)=>
-     <button key={period} aria-pressed={!hidden.includes(i+1)} onClick={()=>setHidden(hidden.includes(i+1)?hidden.filter(v=>v!==i+1):[...hidden,i+1])}>
-      <i style={{background:colors[i]}}/>MA{period} <b>{n(series[i+1][selected])}</b>
+   <div className="st-key" dir="rtl" role="group" aria-label="הצגה והסתרה של ממוצעים נעים"><b style={{color:'#70dbfb'}}>{showCandles?'סגירת הנר':'סגירה'}</b>{ma.map((period,i)=>
+     <button type="button" key={period} dir="ltr" disabled={bars.length<period}
+       aria-label={'ממוצע נע '+period+' ימי מסחר, '+(series[i+1][selected]===null?'אין די נתונים':n(series[i+1][selected])+' דולר')}
+       aria-pressed={bars.length>=period&&!hidden.includes(i+1)} onClick={()=>setHidden(hidden.includes(i+1)?hidden.filter(v=>v!==i+1):[...hidden,i+1])}>
+      <i aria-hidden="true" style={{background:colors[i]}}/>MA{period} <b>{n(series[i+1][selected])}</b>
      </button>)}</div>
+   {ma.some((_,i)=>series[i+1][selected]===null)&&<small>הסימן — מציין שאין די נתונים לחישוב הממוצע ביום שנבחר.</small>}
  </div>
 }
 
