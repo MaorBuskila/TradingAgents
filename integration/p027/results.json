@@ -1,0 +1,854 @@
+{
+  "before": {
+    "calc": {
+      "payload": {
+        "expression": "(141.83/140.81-1)*100",
+        "value": 0.7243803707123186
+      },
+      "answer": "[e1] calc (141.83/140.81-1)*100 (reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nexpression: (141.83/140.81-1)*100\nvalue: 0.724380370712319",
+      "provenance": {
+        "source": "computed",
+        "syncs": true
+      }
+    },
+    "risk": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "label": "A",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 114.98061118421232,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 0.2
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.64
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 8.55
+              }
+            ],
+            "total_return_pct": 14.98,
+            "annualized_return_pct": 35.43,
+            "volatility_pct": 10.14,
+            "volatility_20d_pct": 10,
+            "max_drawdown": {
+              "depth_pct": -1.6,
+              "peak": "2025-01-13",
+              "trough": "2025-01-16",
+              "recovered": "2025-01-20"
+            },
+            "var_95_1d_pct": 0.77,
+            "shortfall_95_1d_pct": 0.79,
+            "best_day": {
+              "date": "2025-01-20",
+              "return_pct": 1.07
+            },
+            "worst_day": {
+              "date": "2025-01-15",
+              "return_pct": -0.82
+            },
+            "sharpe": 2.944,
+            "sortino": 4.998,
+            "calmar": 22.169,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          },
+          {
+            "label": "B",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 108.01418097052657,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 1.35
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.97
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 5.47
+              }
+            ],
+            "total_return_pct": 6.94,
+            "annualized_return_pct": 15.71,
+            "volatility_pct": 10.42,
+            "volatility_20d_pct": 10.08,
+            "max_drawdown": {
+              "depth_pct": -1.79,
+              "peak": "2025-01-01",
+              "trough": "2025-01-06",
+              "recovered": "2025-01-09"
+            },
+            "var_95_1d_pct": 0.85,
+            "shortfall_95_1d_pct": 0.87,
+            "best_day": {
+              "date": "2025-02-04",
+              "return_pct": 1.01
+            },
+            "worst_day": {
+              "date": "2025-01-03",
+              "return_pct": -0.89
+            },
+            "sharpe": 1.405,
+            "sortino": 2.174,
+            "calmar": 8.764,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          }
+        ]
+      },
+      "answer": "[e1] returns_risk A, B (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nA: 2025-01-01 to 2025-06-18, 120 daily returns, last close 114.98061118421232\n- returns: 1 week +0.2% (from 2025-06-11); 1 month +2.64% (from 2025-05-16); 3 months +8.55% (from 2025-03-18); whole series +14.98% (annualized +35.43%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 10.14%, last 20 sessions 10%\n- deepest drawdown of closes: -1.6% from the peak on 2025-01-13 to the trough on 2025-01-16; back at the peak on 2025-01-20 (within this series)\n- 1-day historical VaR at 95%: a loss of 0.77% (exceeded on 5% of days); expected shortfall beyond it: 0.79%\n- best day +1.07% on 2025-01-20; worst day -0.82% on 2025-01-15\n- Sharpe ratio 2.944 (risk-free 0% a year; mean daily excess return annualized over annualized volatility)\n- Sortino ratio 4.998 (the same excess return over the downside deviation: the root mean square of daily shortfalls below the risk-free rate, over every day, annualized)\n- Calmar ratio 22.169 (annualized return over the depth of the deepest drawdown, both over the whole series)\n- note: expected shortfall rests on 6 worst days only\nB: 2025-01-01 to 2025-06-18, 120 daily returns, last close 108.01418097052657\n- returns: 1 week +1.35% (from 2025-06-11); 1 month +2.97% (from 2025-05-16); 3 months +5.47% (from 2025-03-18); whole series +6.94% (annualized +15.71%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 10.42%, last 20 sessions 10.08%\n- deepest drawdown of closes: -1.79% from the peak on 2025-01-01 to the trough on 2025-01-06; back at the peak on 2025-01-09 (within this series)\n- 1-day historical VaR at 95%: a loss of 0.85% (exceeded on 5% of days); expected shortfall beyond it: 0.87%\n- best day +1.01% on 2025-02-04; worst day -0.89% on 2025-01-03\n- Sharpe ratio 1.405 (risk-free 0% a year; mean daily excess return annualized over annualized volatility)\n- Sortino ratio 2.174 (the same excess return over the downside deviation: the root mean square of daily shortfalls below the risk-free rate, over every day, annualized)\n- Calmar ratio 8.764 (annualized return over the depth of the deepest drawdown, both over the whole series)\n- note: expected shortfall rests on 6 worst days only",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "geometricRisk": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "label": "G",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 112.74292488610931,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 0.5
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.33
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 6.82
+              }
+            ],
+            "total_return_pct": 12.74,
+            "annualized_return_pct": 29.77,
+            "volatility_pct": 0,
+            "volatility_20d_pct": 0,
+            "max_drawdown": null,
+            "var_95_1d_pct": -0.1,
+            "shortfall_95_1d_pct": -0.1,
+            "best_day": {
+              "date": "2025-01-06",
+              "return_pct": 0.1
+            },
+            "worst_day": null,
+            "sharpe": 111498243871868.98,
+            "sortino": null,
+            "calmar": null,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          }
+        ]
+      },
+      "answer": "[e1] returns_risk G (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nG: 2025-01-01 to 2025-06-18, 120 daily returns, last close 112.74292488610931\n- returns: 1 week +0.5% (from 2025-06-11); 1 month +2.33% (from 2025-05-16); 3 months +6.82% (from 2025-03-18); whole series +12.74% (annualized +29.77%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 0%, last 20 sessions 0%\n- no drawdown: every close is at or above the ones before it\n- 1-day historical VaR at 95%: a loss of -0.1% (exceeded on 5% of days); expected shortfall beyond it: -0.1%\n- best day +0.1% on 2025-01-06; worst day none down\n- Sharpe ratio 111498243871868.98 (risk-free 0% a year; mean daily excess return annualized over annualized volatility)\n- note: expected shortfall rests on 6 worst days only",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "beta": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "asset": "A",
+            "benchmark": "B",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "returns": 120,
+            "beta": -0.0037,
+            "beta_se": 0.0895,
+            "correlation": -0.0038,
+            "r_squared": 0,
+            "alpha_pct": 29.89,
+            "tracking_error_pct": 14.57,
+            "information_ratio": 1.043,
+            "excess": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "asset_pct": 0.2,
+                "benchmark_pct": 1.35,
+                "excess_pct": -1.15
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "asset_pct": 2.64,
+                "benchmark_pct": 2.97,
+                "excess_pct": -0.33
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "asset_pct": 8.55,
+                "benchmark_pct": 5.47,
+                "excess_pct": 3.08
+              }
+            ],
+            "notes": [
+              "with a risk-free rate of 0, alpha is the return in excess of what beta explains, not Jensen's alpha against cash"
+            ]
+          }
+        ]
+      },
+      "answer": "[e1] beta A vs B (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nA against B: 2025-01-01 to 2025-06-18, 120 shared daily returns\n- beta -0.0037 (standard error 0.0895), correlation -0.0038, R squared 0\n- alpha (the annualized return beyond what beta explains, not the total return) +29.89% (risk-free 0%); tracking error 14.57%; information ratio 1.043\n- against B: 1 week -1.15% (+0.2% vs +1.35%, from 2025-06-11); 1 month -0.33% (+2.64% vs +2.97%, from 2025-05-16); 3 months +3.08% (+8.55% vs +5.47%, from 2025-03-18)\n- note: with a risk-free rate of 0, alpha is the return in excess of what beta explains, not Jensen's alpha against cash",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "correlation": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "A",
+          "B"
+        ],
+        "matrix": [
+          [
+            1,
+            -0.003800416661608792
+          ],
+          [
+            -0.003800416661608792,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation A, B (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- A\n- B\nmatrix: [[1,-0.003800416661608792],[-0.003800416661608792,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "geometricCorrelation": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "G",
+          "H"
+        ],
+        "matrix": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation G, H (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- G\n- H\nmatrix: [[1,1],[1,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "levels": {
+      "payload": {
+        "of": "levels",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "G",
+          "A"
+        ],
+        "matrix": [
+          [
+            1,
+            0.9859720047939282
+          ],
+          [
+            0.9859720047939282,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation G, A (levels) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: levels\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- G\n- A\nmatrix: [[1,0.9859720047939282],[0.9859720047939282,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "tiny": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "A",
+          "T"
+        ],
+        "matrix": [
+          [
+            1,
+            -0.02601818855467866
+          ],
+          [
+            -0.02601818855467866,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation A, T (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- A\n- T\nmatrix: [[1,-0.02601818855467866],[-0.02601818855467866,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "finite": {
+      "state": "settled",
+      "sessions": 5,
+      "benchmark": "SPY",
+      "entry": {
+        "date": "2025-01-01",
+        "close": 100,
+        "benchmark": 100
+      },
+      "exit": {
+        "date": "2025-01-08",
+        "close": 108,
+        "benchmark": 105
+      },
+      "raw": 0.08000000000000007,
+      "benchmarkReturn": 0.050000000000000044,
+      "alpha": 0.030000000000000027,
+      "resolved": "2025-01-08"
+    },
+    "missing": {
+      "state": "gap",
+      "reason": "no close for 2025-01-08"
+    },
+    "infinite": {
+      "state": "settled",
+      "sessions": 5,
+      "benchmark": "SPY",
+      "entry": {
+        "date": "2025-01-01",
+        "close": 100,
+        "benchmark": 100
+      },
+      "exit": {
+        "date": "2025-01-08",
+        "close": "Infinity",
+        "benchmark": 105
+      },
+      "raw": "Infinity",
+      "benchmarkReturn": 0.050000000000000044,
+      "alpha": "Infinity",
+      "resolved": "2025-01-08"
+    },
+    "validTarget": {
+      "symbol": "TEST",
+      "analyst": {
+        "target_high_price": 150,
+        "target_low_price": 90
+      },
+      "calendar": {
+        "earnings": "pending"
+      },
+      "unavailable": []
+    },
+    "overflowTarget": {
+      "symbol": "TEST",
+      "analyst": {
+        "target_high_price": "Infinity",
+        "target_low_price": 90
+      },
+      "calendar": {
+        "earnings": "pending"
+      },
+      "unavailable": []
+    },
+    "weights": [
+      0.33333333333333337,
+      0.3333333333333333,
+      0.3333333333333333
+    ]
+  },
+  "after": {
+    "calc": {
+      "payload": {
+        "expression": "(141.83/140.81-1)*100",
+        "value": 0.7243803707123186
+      },
+      "answer": "[e1] calc (141.83/140.81-1)*100 (reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nexpression: (141.83/140.81-1)*100\nvalue: 0.724380370712319",
+      "provenance": {
+        "source": "computed",
+        "syncs": true
+      }
+    },
+    "risk": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "label": "A",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 114.98061118421232,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 0.2
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.64
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 8.55
+              }
+            ],
+            "total_return_pct": 14.98,
+            "annualized_return_pct": 35.43,
+            "volatility_pct": 10.14,
+            "volatility_20d_pct": 10,
+            "max_drawdown": {
+              "depth_pct": -1.6,
+              "peak": "2025-01-13",
+              "trough": "2025-01-16",
+              "recovered": "2025-01-20"
+            },
+            "var_95_1d_pct": 0.77,
+            "shortfall_95_1d_pct": 0.79,
+            "best_day": {
+              "date": "2025-01-20",
+              "return_pct": 1.07
+            },
+            "worst_day": {
+              "date": "2025-01-15",
+              "return_pct": -0.82
+            },
+            "sharpe": 2.944,
+            "sortino": 4.998,
+            "calmar": 22.169,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          },
+          {
+            "label": "B",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 108.01418097052657,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 1.35
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.97
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 5.47
+              }
+            ],
+            "total_return_pct": 6.94,
+            "annualized_return_pct": 15.71,
+            "volatility_pct": 10.42,
+            "volatility_20d_pct": 10.08,
+            "max_drawdown": {
+              "depth_pct": -1.79,
+              "peak": "2025-01-01",
+              "trough": "2025-01-06",
+              "recovered": "2025-01-09"
+            },
+            "var_95_1d_pct": 0.85,
+            "shortfall_95_1d_pct": 0.87,
+            "best_day": {
+              "date": "2025-02-04",
+              "return_pct": 1.01
+            },
+            "worst_day": {
+              "date": "2025-01-03",
+              "return_pct": -0.89
+            },
+            "sharpe": 1.405,
+            "sortino": 2.174,
+            "calmar": 8.764,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          }
+        ]
+      },
+      "answer": "[e1] returns_risk A, B (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nA: 2025-01-01 to 2025-06-18, 120 daily returns, last close 114.98061118421232\n- returns: 1 week +0.2% (from 2025-06-11); 1 month +2.64% (from 2025-05-16); 3 months +8.55% (from 2025-03-18); whole series +14.98% (annualized +35.43%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 10.14%, last 20 sessions 10%\n- deepest drawdown of closes: -1.6% from the peak on 2025-01-13 to the trough on 2025-01-16; back at the peak on 2025-01-20 (within this series)\n- 1-day historical VaR at 95%: a loss of 0.77% (exceeded on 5% of days); expected shortfall beyond it: 0.79%\n- best day +1.07% on 2025-01-20; worst day -0.82% on 2025-01-15\n- Sharpe ratio 2.944 (risk-free 0% a year; mean daily excess return annualized over annualized volatility)\n- Sortino ratio 4.998 (the same excess return over the downside deviation: the root mean square of daily shortfalls below the risk-free rate, over every day, annualized)\n- Calmar ratio 22.169 (annualized return over the depth of the deepest drawdown, both over the whole series)\n- note: expected shortfall rests on 6 worst days only\nB: 2025-01-01 to 2025-06-18, 120 daily returns, last close 108.01418097052657\n- returns: 1 week +1.35% (from 2025-06-11); 1 month +2.97% (from 2025-05-16); 3 months +5.47% (from 2025-03-18); whole series +6.94% (annualized +15.71%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 10.42%, last 20 sessions 10.08%\n- deepest drawdown of closes: -1.79% from the peak on 2025-01-01 to the trough on 2025-01-06; back at the peak on 2025-01-09 (within this series)\n- 1-day historical VaR at 95%: a loss of 0.85% (exceeded on 5% of days); expected shortfall beyond it: 0.87%\n- best day +1.01% on 2025-02-04; worst day -0.89% on 2025-01-03\n- Sharpe ratio 1.405 (risk-free 0% a year; mean daily excess return annualized over annualized volatility)\n- Sortino ratio 2.174 (the same excess return over the downside deviation: the root mean square of daily shortfalls below the risk-free rate, over every day, annualized)\n- Calmar ratio 8.764 (annualized return over the depth of the deepest drawdown, both over the whole series)\n- note: expected shortfall rests on 6 worst days only",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "geometricRisk": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "label": "G",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "last_close": 112.74292488610931,
+            "returns": 120,
+            "windows": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "return_pct": 0.5
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "return_pct": 2.33
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "return_pct": 6.82
+              }
+            ],
+            "total_return_pct": 12.74,
+            "annualized_return_pct": 29.77,
+            "volatility_pct": 0,
+            "volatility_20d_pct": 0,
+            "max_drawdown": null,
+            "var_95_1d_pct": -0.1,
+            "shortfall_95_1d_pct": -0.1,
+            "best_day": {
+              "date": "2025-01-06",
+              "return_pct": 0.1
+            },
+            "worst_day": null,
+            "sharpe": null,
+            "sortino": null,
+            "calmar": null,
+            "notes": [
+              "expected shortfall rests on 6 worst days only"
+            ],
+            "sessions_per_year": 252
+          }
+        ]
+      },
+      "answer": "[e1] returns_risk G (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nG: 2025-01-01 to 2025-06-18, 120 daily returns, last close 112.74292488610931\n- returns: 1 week +0.5% (from 2025-06-11); 1 month +2.33% (from 2025-05-16); 3 months +6.82% (from 2025-03-18); whole series +12.74% (annualized +29.77%)\n- volatility (sample standard deviation of daily returns, annualized by the square root of 252): whole series 0%, last 20 sessions 0%\n- no drawdown: every close is at or above the ones before it\n- 1-day historical VaR at 95%: a loss of -0.1% (exceeded on 5% of days); expected shortfall beyond it: -0.1%\n- best day +0.1% on 2025-01-06; worst day none down\n- note: expected shortfall rests on 6 worst days only",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "beta": {
+      "payload": {
+        "risk_free_annual_pct": 0,
+        "notes": [],
+        "results": [
+          {
+            "asset": "A",
+            "benchmark": "B",
+            "from": "2025-01-01",
+            "to": "2025-06-18",
+            "returns": 120,
+            "beta": -0.0037,
+            "beta_se": 0.0895,
+            "correlation": -0.0038,
+            "r_squared": 0,
+            "alpha_pct": 29.89,
+            "tracking_error_pct": 14.57,
+            "information_ratio": 1.043,
+            "excess": [
+              {
+                "window": "1 week",
+                "from": "2025-06-11",
+                "asset_pct": 0.2,
+                "benchmark_pct": 1.35,
+                "excess_pct": -1.15
+              },
+              {
+                "window": "1 month",
+                "from": "2025-05-16",
+                "asset_pct": 2.64,
+                "benchmark_pct": 2.97,
+                "excess_pct": -0.33
+              },
+              {
+                "window": "3 months",
+                "from": "2025-03-18",
+                "asset_pct": 8.55,
+                "benchmark_pct": 5.47,
+                "excess_pct": 3.08
+              }
+            ],
+            "notes": [
+              "with a risk-free rate of 0, alpha is the return in excess of what beta explains, not Jensen's alpha against cash"
+            ]
+          }
+        ]
+      },
+      "answer": "[e1] beta A vs B (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nA against B: 2025-01-01 to 2025-06-18, 120 shared daily returns\n- beta -0.0037 (standard error 0.0895), correlation -0.0038, R squared 0\n- alpha (the annualized return beyond what beta explains, not the total return) +29.89% (risk-free 0%); tracking error 14.57%; information ratio 1.043\n- against B: 1 week -1.15% (+0.2% vs +1.35%, from 2025-06-11); 1 month -0.33% (+2.64% vs +2.97%, from 2025-05-16); 3 months +3.08% (+8.55% vs +5.47%, from 2025-03-18)\n- note: with a risk-free rate of 0, alpha is the return in excess of what beta explains, not Jensen's alpha against cash",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "correlation": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "A",
+          "B"
+        ],
+        "matrix": [
+          [
+            1,
+            -0.003800416661608792
+          ],
+          [
+            -0.003800416661608792,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation A, B (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- A\n- B\nmatrix: [[1,-0.003800416661608792],[-0.003800416661608792,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "geometricCorrelation": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "G",
+          "H"
+        ],
+        "matrix": [
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation G, H (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- G\n- H\nmatrix: [[null,null],[null,null]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "levels": {
+      "payload": {
+        "of": "levels",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "G",
+          "A"
+        ],
+        "matrix": [
+          [
+            1,
+            0.9859720047939282
+          ],
+          [
+            0.9859720047939282,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation G, A (levels) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: levels\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- G\n- A\nmatrix: [[1,0.9859720047939282],[0.9859720047939282,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "tiny": {
+      "payload": {
+        "of": "returns",
+        "observations": 121,
+        "from": "2025-01-01",
+        "to": "2025-06-18",
+        "labels": [
+          "A",
+          "T"
+        ],
+        "matrix": [
+          [
+            1,
+            -0.02601818855467866
+          ],
+          [
+            -0.02601818855467866,
+            1
+          ]
+        ],
+        "notes": [
+          "the series are stated on different bases ()"
+        ]
+      },
+      "answer": "[e1] correlation A, T (returns) (as of Wednesday 2025-06-18; reference its data as {\"ref\":\"e1\",\"path\":\"<field>\"})\nsource: computed\nof: returns\nobservations: 121\nfrom: 2025-01-01\nto: 2025-06-18\nlabels:\n- A\n- T\nmatrix: [[1,-0.02601818855467866],[-0.02601818855467866,1]]\nnotes:\n- the series are stated on different bases ()",
+      "provenance": {
+        "source": "computed",
+        "syncs": true,
+        "as_of": "2025-06-18"
+      }
+    },
+    "finite": {
+      "state": "settled",
+      "sessions": 5,
+      "benchmark": "SPY",
+      "entry": {
+        "date": "2025-01-01",
+        "close": 100,
+        "benchmark": 100
+      },
+      "exit": {
+        "date": "2025-01-08",
+        "close": 108,
+        "benchmark": 105
+      },
+      "raw": 0.08000000000000007,
+      "benchmarkReturn": 0.050000000000000044,
+      "alpha": 0.030000000000000027,
+      "resolved": "2025-01-08"
+    },
+    "missing": {
+      "state": "gap",
+      "reason": "no close for 2025-01-08"
+    },
+    "infinite": {
+      "state": "gap",
+      "reason": "no close for 2025-01-08"
+    },
+    "validTarget": {
+      "symbol": "TEST",
+      "analyst": {
+        "target_high_price": 150,
+        "target_low_price": 90
+      },
+      "calendar": {
+        "earnings": "pending"
+      },
+      "unavailable": []
+    },
+    "overflowTarget": {
+      "symbol": "TEST",
+      "analyst": {
+        "target_low_price": 90
+      },
+      "calendar": {
+        "earnings": "pending"
+      },
+      "unavailable": [
+        "analyst.target_high_price: non-finite price omitted"
+      ]
+    },
+    "weights": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+    ]
+  }
+}

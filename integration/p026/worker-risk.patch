@@ -1,0 +1,18 @@
+--- a/worker/v2312/lib/v20/metrics.mjs
++++ b/worker/v2312/lib/v20/metrics.mjs
+@@ -93,11 +93,14 @@
+   if(!Array.isArray(a)||!a.length||a.some(x=>!Number.isFinite(x)||x< -1))return {maxDrawdownPct:null,sharpe:null}
+   let equity=1,peak=1,drawdown=0,ss=0
+   const mean=avg(a)
++  let lo=Infinity,hi=-Infinity
+   for(const x of a){
++    lo=Math.min(lo,x)
++    hi=Math.max(hi,x)
+     equity*=1+x
+     peak=Math.max(peak,equity)
+     drawdown=Math.min(drawdown,equity/peak-1)
+     ss+=(x-mean)**2
+   }
+-  return {maxDrawdownPct:drawdown*100,sharpe:a.length>1&&ss>0&&a.some(x=>x!==a[0])?mean*Math.sqrt(252*(a.length-1)/ss):null}
++  return {maxDrawdownPct:drawdown*100,sharpe:a.length>1&&ss>0&&hi-lo>4*Number.EPSILON*Math.max(1,Math.abs(lo),Math.abs(hi))?mean*Math.sqrt(252*(a.length-1)/ss):null}
+ }

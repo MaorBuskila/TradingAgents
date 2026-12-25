@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {isDeepStrictEqual} from 'node:util'
+const [a,b]=process.argv.slice(2).map(p=>JSON.parse(readFileSync(p,'utf8')))
+assert.deepEqual(Object.keys(a),Object.keys(b))
+const changed=Object.keys(a).filter(k=>!isDeepStrictEqual(a[k],b[k]))
+console.log('Changed',changed)
+assert.deepEqual(changed,['geometricRisk','geometricCorrelation','infinite','overflowTarget','weights'])
+assert.ok(a.geometricRisk.payload.results[0].sharpe>1e12)
+assert.equal(b.geometricRisk.payload.results[0].sharpe,null)
+assert.deepEqual(a.geometricCorrelation.payload.matrix,[[1,1],[1,1]])
+assert.deepEqual(b.geometricCorrelation.payload.matrix,[[null,null],[null,null]])
+assert.equal(a.infinite.raw,'Infinity')
+assert.equal(b.infinite.state,'gap')
+for(const k of Object.keys(a))assert.deepEqual(a[k].provenance,b[k].provenance)
+assert.equal(a.overflowTarget.analyst.target_high_price,'Infinity')
+assert.deepEqual(b.overflowTarget.analyst,{target_low_price:90})
+assert.match(b.overflowTarget.unavailable[0],/non-finite/)
+assert.ok(a.weights.some(x=>x>1/3))
+assert.ok(b.weights.every(x=>x>=0&&x<=1/3))
+assert.equal(b.weights.reduce((x,y)=>x+y),1)
+console.log(JSON.stringify({before:a,after:b}))
+console.log("PASS",Object.keys(a).length,"paired cases",changed.length,"expected changes")
