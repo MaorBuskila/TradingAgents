@@ -126,7 +126,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
   return <section dir="rtl" className="m14" aria-labelledby="m14-title">
     <div className="m14-banner">
       <div>
-        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.19</bdi></div>
+        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.20</bdi></div>
         <h1 id="m14-title">תדריך הבוקר</h1>
         {validDate(b.day)&&validDate(b.previous)&&<div>סגירת <time dateTime={b.day}>{date(b.day)}</time> מול <time dateTime={b.previous}>{date(b.previous)}</time></div>}
       </div>

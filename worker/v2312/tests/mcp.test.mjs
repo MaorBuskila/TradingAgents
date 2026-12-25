@@ -43,15 +43,15 @@ function dbEnv(t) {
   }}}
 }
 
-test('stateless discovery of the two original tools and nine restricted research tools',async()=>{
+test('stateless discovery of the two original tools and ten restricted research tools',async()=>{
   assert.deepEqual((await send(null,{method:'server/discover'},false)).result,
     {supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
   const tabs=(await send(null,{method:'tools/list'},false)).result.tools
-  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief'])
+  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance'])
   for(const tab of tabs.slice(0,4))assert.deepEqual(tab.inputSchema,{type:'object',properties:{},additionalProperties:false})
   assert.equal(tabs[0].annotations.readOnlyHint,true)
   assert.equal(tabs[1].annotations.readOnlyHint,false)
-  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false])
+  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true])
   assert.deepEqual(tabs[4].inputSchema.properties.symbol.enum,SYMBOLS)
   assert.deepEqual(tabs[5].inputSchema.required,['symbol','role','priceId'])
   assert.equal(tabs[5].inputSchema.properties.role.enum.length,12)
@@ -59,7 +59,7 @@ test('stateless discovery of the two original tools and nine restricted research
 test('unauthenticated calls have no output or database access',async()=>{
   let accesses=0
   const denied={get DB(){accesses++}}
-  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief'])assert.equal(await send(denied,call(name),false),null)
+  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance'])assert.equal(await send(denied,call(name),false),null)
   assert.equal(accesses,0)
 })
 test('unknown operations and all attempted arguments have no effects',async()=>{
@@ -147,7 +147,7 @@ test('no dates, clocks, transport injection, unknown symbols or role names via t
   const denied={get DB(){access++}}
   const valid={symbol:'NVDA',role:'market'}
   const bad=[
-    [collect,{day:'2026-12-24'}],[collect,{clock:0}],[collect,{get:secret}],[progress,{date:'yesterday'}],
+    [collect,{day:'2026-12-24'}],[collect,{clock:0}],[collect,{get:secret}],[progress,{date:'yesterday'}],['get_v2320_performance',{symbol:'AMD'}],
     [inputs,{symbol:'FAKE'}],[inputs,{symbol:['NVDA']}],[inputs,{symbol:'NVDA',token:secret}],
     [role,{...valid,role:'unknown'}],[role,{...valid,symbol:'OTHER'}],
     [role,{...valid,prior:null}],[role,{...valid,prior:{unknown:'BAD'}}],

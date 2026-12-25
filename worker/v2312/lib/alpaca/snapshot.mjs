@@ -23,7 +23,7 @@ export function sessions(now){
   return {day:days.at(-1),previous:days.at(-2)}
 }
 
-export function project(history,samples,now,checks={}) {
+export function project(history,samples,now,checks={},retainHistory=false) {
   const days=eligible(now)
   const records=new Map(), base=Object.create(null)
   for(const {symbol,bars} of history) {
@@ -66,14 +66,14 @@ export function project(history,samples,now,checks={}) {
         issues.push({day,reason:'check_corporate_action'})
       base[symbol].push(bar)
     }
-    base[symbol]=base[symbol].slice(-500)
+    if(!retainHistory)base[symbol]=base[symbol].slice(-500)
     checks[symbol]={issues,warnings,status:issues.length?'review':'ok',independentConfirmation:false}
   }
   return base
 }
 
 // One read-only snapshot for the brief, chart and agent paths.
-export async function snapshot(db,now,symbol){
+export async function snapshot(db,now,symbol,retainHistory=false){
   if(symbol!==undefined&&!SYMBOLS.includes(symbol))throw Error('invalid_symbol')
   const pair=sessions(now)
   const [history,samples]=await db.batch([
@@ -83,6 +83,6 @@ export async function snapshot(db,now,symbol){
   ])
   if(!history.success||!samples.success)throw Error('snapshot_failed')
   const checks={}
-  const bySymbol=project(history.results,samples.results,now,checks)
+  const bySymbol=project(history.results,samples.results,now,checks,retainHistory)
   return {pair,bySymbol,checks}
 }

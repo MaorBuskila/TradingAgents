@@ -36,7 +36,8 @@ function finish(state,audit,now){
     rating:pm.rating,summary:pm.executive_summary,counter:outputs.bear,trigger:b.top[0].trigger,
     note:gaps.length?'חסרות ראיות עבור '+gaps.join(', ')+'.':'כל הדוחות כוללים הפניות לראיות.',
     links,supported:audit.supported,priceId:bundle.price.priceId,revision:bundle.revision,
-    reports:ROLES.map((id,i)=>({id,label:labels[id]??names[i],body:present(outputs[id]),worker:workers[id]}))}}
+    reports:ROLES.map((id,i)=>({id,label:labels[id]??names[i],body:present(outputs[id]),
+      stance:outputs[id]?.rating??outputs[id]?.recommendation??outputs[id]?.action??null,worker:workers[id]}))}}
 }
 
 // The authenticated host provides one worker result per call. No date, ticker,

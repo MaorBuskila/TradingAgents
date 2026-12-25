@@ -1,5 +1,6 @@
 'use client'
 
+import Performance20 from './Performance20'
 import Morning14 from './Morning14'
 import StockReview from './StockReview'
 import {SYMBOLS} from '../lib/alpaca/adapter.mjs'
@@ -126,7 +127,7 @@ export default function Study(){
    <Morning14 key={tick} onPick={s=>pick(s)}/>
    <section className="st" aria-busy={state==='loading'}>
    <div className="st-line">
-    <div><bdi className="st-brand">ALPACA SIP　/　v23.18</bdi><h2>כיסוי נתוני השוק</h2></div>
+    <div><bdi className="st-brand">ALPACA SIP　/　v23.20</bdi><h2>כיסוי נתוני השוק</h2></div>
     <button className="ta-save" disabled={state==='loading'} onClick={()=>setTick(v=>v+1)}>רענון</button>
    </div>
    {data&&<div className="st-metrics">
@@ -144,6 +145,7 @@ export default function Study(){
        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
      </div>
      <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
+     <Performance20 key={tick} symbol={symbol}/>
      {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
        <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
        :'לא ניתן לטעון את הנתונים. יש לנסות לרענן את התצוגה.'}</p>:<>

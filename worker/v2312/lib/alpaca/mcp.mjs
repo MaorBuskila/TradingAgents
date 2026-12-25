@@ -1,3 +1,4 @@
+import {storedPerformance,performanceReport} from '../v20/service.mjs'
 import {advance} from '../morning14/daily17.mjs'
 const daily17='advance_v2317_brief'
 // Sites verifies private Site access. Only an identified Site caller may read
@@ -13,6 +14,7 @@ const panel13='get_v2313_coverage',agent13='get_v2313_agent_inputs',single13='ge
 const schema = { type:'object', properties:{}, additionalProperties:false }
 const read = 'get_dev_alpaca_panel'
 const check = 'check_dev_alpaca_50'
+const performance20='get_v2320_performance'
 const statusTool = 'get_v2312_progress'
 const collectTool = 'collect_v2312_session'
 const inputsTool = 'get_v2312_agent_inputs'
@@ -29,7 +31,7 @@ const tools = [
     inputSchema:schema, annotations:{ readOnlyHint:true, openWorldHint:false } },
   { name:check, description:'Request raw historical SIP bars from Alpaca for 50 fixed US symbols on 2026-12-23 and update the private development diagnostic. No trading or scheduling.',
     inputSchema:schema, annotations:{ readOnlyHint:false, destructiveHint:false, openWorldHint:true } },
-  { name:statusTool, description:'Read TradingAgents Dev v23.12 stored history coverage and daily mode. Use after collection to verify the saved result. No market data requests.',
+  { name:statusTool, description:'Read TradingAgents Dev v23.12 stored history coverage, technical walk-forward summary and daily mode. Use after collection to verify the saved result. No market data requests.',
     inputSchema:schema, annotations:readOnly },
   { name:collectTool, description:'Scheduled cloud check. Call once with no arguments. The Site collects one late 50-symbol Alpaca SIP snapshot per trading session from the actual New York clock, saves results and suppresses repeats. Outside-window and not-due responses require no action. No historical backfill or orders.',
     inputSchema:schema, annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true} },
@@ -48,6 +50,8 @@ const tools = [
   {name:daily17,description:'Private Dev morning brief. Call with no arguments to start or resume. For each role pass key, role ID, actual worker ID and reportJson (JSON-encoded string or schema object). Saves one checkpoint. No orders.',
     inputSchema:{...schema,properties:{key:{type:'string'},role,worker:{type:'string'},reportJson:{type:'string'}}},
     annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
+  {name:performance20,description:'Private technical replay and aggregate decision outcomes at 5, 20 and 60 sessions. Reads SPY and QQQ raw prices from Alpaca. No trades or database writes.',
+    inputSchema:schema,annotations:{readOnlyHint:true,openWorldHint:true}},
 ]
 const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' }
 const json = obj => Response.json(obj,{headers})
@@ -72,7 +76,7 @@ function validArguments(name, args={}) {
   if (!record(args)) return false
   if(name===daily17)return Object.keys(args).length===0||(Object.keys(args).length===4&&
     ['key','role','worker','reportJson'].every(k=>typeof args[k]==='string')&&ROLES.includes(args.role))
-  if ([read,check,statusTool,collectTool,panel13].includes(name)) return Object.keys(args).length===0
+  if ([read,check,statusTool,collectTool,panel13,performance20].includes(name)) return Object.keys(args).length===0
   if (!SYMBOLS.includes(args.symbol)) return false
   if ([inputsTool,agent13,run13].includes(name)) return Object.keys(args).length===1
   if (![roleTool,single13].includes(name) || !ROLES.includes(args.role) ||
@@ -130,6 +134,11 @@ export async function handleMcp(request,env) {
   const run = params.name === check
   try {
     // A scheduled call never forwards the RPC body to the clock or transport.
+    if(params.name===performance20){
+      const {report,ledger,benchmarkError}=await performanceReport(env)
+      return output(id,{report,benchmarkError,summary:ledger.summary,decisions:ledger.entries.length,
+        excluded:ledger.excluded,quiet:ledger.quiet,trading_approved:false})
+    }
     if(params.name===daily17){
       const a=params.arguments??{}
       return output(id,await advance(env,a.role?{key:a.key,worker:a.worker,role:a.role,report:JSON.parse(a.reportJson)}:{}))
@@ -138,7 +147,14 @@ export async function handleMcp(request,env) {
     if (params.name===agent13) return output(id,await bundle13(env,symbol))
     if (params.name===single13) return output(id,await role13(env,symbol,role,prior,priceId))
     if (params.name===run13) return output(id,await sample(env,symbol))
-    if (params.name===statusTool) return output(id,await progress(env))
+    if (params.name===statusTool) {
+      const status=await progress(env)
+      if(status.history.complete===SYMBOLS.length){
+        try{status.performance=await storedPerformance(env.DB)}
+        catch{status.performance={status:'unavailable'}}
+      }
+      return output(id,status)
+    }
     if (params.name===collectTool) {
       const data = await collect(env)
       const failed = data.jobs.find(job=>['failed','storage_unavailable'].includes(job.status))

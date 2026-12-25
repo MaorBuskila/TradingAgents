@@ -1,0 +1,13 @@
+.p20{margin:14px 0;color:var(--ink);background:white;border:1px solid var(--line);padding:0 clamp(12px,2vw,22px);border-radius:14px;line-height:1.6}
+.p20 .p20-toggle{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-weight:700;padding:14px 0;background:transparent;color:var(--accent);cursor:pointer}
+.p20-toggle span{margin-inline-start:auto;font-size:1.25rem}
+.p20-tabs,.p20-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.p20-tabs button{background:#eef3f6;border-radius:9px;min-width:48px;padding:8px;cursor:pointer}
+.p20-tabs button[aria-pressed=true]{background:#145f55;color:white}
+.p20 h4{font-weight:700;margin:16px 0 5px}
+.p20 p,.p20 small{display:block;margin:8px 0 14px;color:var(--muted)}
+.p20 details{padding:12px 0;border-top:1px solid var(--line)}
+.p20 summary{font-weight:600;cursor:pointer}
+.p20-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:0 24px}
+.p20-line{justify-content:space-between;padding:6px 0;font-size:.91rem}
+.p20-line bdi{font-variant-numeric:tabular-nums;font-weight:600}

@@ -133,11 +133,19 @@ function normalize(row, fromDay, toDay) {
   return verified({day,open,high,low,close,volume},fromDay,toDay)
 }
 
-export async function fetchDaily(env, symbols, fromDay, toDay, options = {}) {
+export function fetchDaily(env, symbols, fromDay, toDay, options = {}) {
+  return requestBars(env,symbols,fromDay,toDay,options,SYMBOLS)
+}
+// Benchmarks have a separate, fixed allowlist. They never enter the stock scan.
+export function fetchBenchmarks(env,fromDay,toDay,options={}) {
+  const proxies=['SPY','QQQ']
+  return requestBars(env,proxies,fromDay,toDay,options,proxies)
+}
+async function requestBars(env,symbols,fromDay,toDay,options,allowed) {
   let requests = 0
   const fail = error => ({series:{}, requests, error})
   if (!Array.isArray(symbols) || !symbols.length || symbols.length > SYMBOLS.length ||
-      !symbols.every(s => SYMBOLS.includes(s)) || new Set(symbols).size !== symbols.length ||
+      !symbols.every(s => allowed.includes(s)) || new Set(symbols).size !== symbols.length ||
       !validDay(fromDay) || !validDay(toDay) || fromDay > toDay) return fail('invalid_request')
   const id = env?.APCA_API_KEY_ID, secret = env?.APCA_API_SECRET_KEY
   if (!validKey(id) || !validKey(secret)) return fail('missing_credentials')
