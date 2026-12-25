@@ -13,8 +13,24 @@ type Review={
   rating?:string,symbol:string, note:string,supported:number,links:{label:string,url:string}[], summary:string, counter:string, trigger:string, observedAt:string,
   reports:{id:string,label:string,body:string}[]
 }
+type Comparison={
+  technical:string[], enriched:string[], changed:boolean,
+  without:{news:string|null,macro:string|null,social:string|null}
+}
+function RankingComparison({data:c}:{data:Comparison}){
+  const list=(symbols:string[])=>symbols.length?<bdi dir="ltr">{symbols.join(' · ')}</bdi>:'אין מועמדת'
+  return <details>
+    <summary>{c.changed?'הדירוג המשולב שינה את הבחירה':c.enriched.length?'שני הדירוגים בחרו באותה מניה':'בשני הדירוגים לא נמצאה מועמדת'}</summary>
+    <p>טכני בלבד · {list(c.technical)}<br/>דירוג משולב · {list(c.enriched)}</p>
+    <strong>מי הייתה נבחרת בלי כל מקור?</strong>
+    <p>ללא חדשות · <bdi>{c.without.news??'אין מועמדת'}</bdi><br/>
+       ללא מאקרו · <bdi>{c.without.macro??'אין מועמדת'}</bdi><br/>
+       ללא נתוני שיח · <bdi>{c.without.social??'אין מועמדת'}</bdi></p>
+    <small>כל בדיקה מסירה מקור אחד מאותם נתונים. ההשוואה בוחנת את הבחירה בלבד. ביצועי המניות טרם נמדדו.</small>
+  </details>
+}
 type Brief={
-  context?:{asOf:string,macro:{summary?:string,sources:Feed[]},newsSources:Feed[],socialSources:Feed[],eligible:number,newsCovered:number,attentionCovered:number},
+  context?:{comparison?:Comparison,postCoverage?:{count:number,platforms:number,status:string,partial:boolean},asOf:string,macro:{summary?:string,sources:Feed[]},newsSources:Feed[],socialSources:Feed[],eligible:number,newsCovered:number,attentionCovered:number},
   day:string, previous:string, total:number, covered:number, missing:string[], rows:Row[], top:Row[],
   archiveDay?:string,archived?:boolean, selected:string|null, gate:'Wait', trading_approved:false, analysis:Review|null
 }
@@ -110,7 +126,7 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
   return <section dir="rtl" className="m14" aria-labelledby="m14-title">
     <div className="m14-banner">
       <div>
-        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.18</bdi></div>
+        <div className="m14-tag">{b.archived?'תדריך שמור':'דקה לקריאה'}　/　<bdi>v23.19</bdi></div>
         <h1 id="m14-title">תדריך הבוקר</h1>
         {validDate(b.day)&&validDate(b.previous)&&<div>סגירת <time dateTime={b.day}>{date(b.day)}</time> מול <time dateTime={b.previous}>{date(b.previous)}</time></div>}
       </div>
@@ -123,8 +139,10 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
     {b.covered>0&&<div className="m14-breadth"><span>{b.rows.filter(r=>r.pct>0).length} עלו</span><span>{b.rows.filter(r=>r.pct<0).length} ירדו</span><span>{b.rows.filter(r=>r.pct===0).length} ללא שינוי</span><b>{b.context?.eligible??b.rows.filter(r=>r.material).length} עברו את הסף</b></div>}
     {b.context&&<div className="m14-context">
       <strong>מצב השוק</strong><p>{b.context.macro.summary||'אין מספיק נתוני מאקרו.'}</p>
+      {b.context.comparison&&<RankingComparison data={b.context.comparison}/>}
       <details><summary>מקורות ועדכניות · {local.format(Date.parse(b.context.asOf))}</summary>
         <p>אירועים נמצאו עבור {b.context.newsCovered} מניות · נתוני עניין עבור {b.context.attentionCovered} מניות</p>
+        {b.context.postCoverage&&<p>שיח ציבורי על <bdi>{b.selected}</bdi> · {b.context.postCoverage.status==='unavailable'?'המקורות לא היו זמינים':b.context.postCoverage.count?b.context.postCoverage.count+' תגובות מ־'+b.context.postCoverage.platforms+' מקורות':'לא נמצאו תגובות מתאימות במקורות הזמינים'}{b.context.postCoverage.partial?' · כיסוי חלקי':''}</p>}
         {[...b.context.newsSources,...b.context.macro.sources,...b.context.socialSources].map((f,i)=><span key={i}><bdi>{f.id} · {f.status}</bdi>　</span>)}
       </details>
     </div>}

@@ -9,7 +9,7 @@ import {bundle13} from '../research13/bridge.mjs'
 const complete='daily17'
 const get=(db,day)=>db.prepare('SELECT digest,snapshot FROM ta_morning14 WHERE day=?').bind(day).first()
 const result=b=>({status:b.selected?'complete':'quiet',day:b.day,covered:b.covered,symbol:b.selected,
-  reports:b.analysis?.reports.length??0,regime:b.context?.macro?.summary,reasons:b.top[0]?.reasons,summary:b.analysis?.summary,top:b.top.map(t=>t.symbol),trading_approved:false})
+  comparison:b.context?.comparison,reports:b.analysis?.reports.length??0,regime:b.context?.macro?.summary,reasons:b.top[0]?.reasons,summary:b.analysis?.summary,top:b.top.map(t=>t.symbol),trading_approved:false})
 const request=(state,key)=>{
   const {bundle,outputs}=state
   const role=ROLES[Object.keys(outputs).length]
@@ -56,7 +56,11 @@ export async function advance(env,args={},deps={}){
       let bundle=await (deps.bundle??bundle13)(env,b.selected)
       if(bundle.day!==b.day||bundle.symbol!==b.selected||bundle.latest.close!==b.top[0].close||
         Math.abs(bundle.indicators.close_50_sma-b.top[0].ma50)>1e-7)return {error:'snapshot_changed'}
-      if(b.context)bundle=await (deps.supplement??supplement)(bundle,b)
+      if(b.context){
+        bundle=await (deps.supplement??supplement)(bundle,b)
+        const coverage=bundle.research?.community?.posts?.coverage
+        if(coverage)b={...b,context:{...b.context,postCoverage:coverage}}
+      }
       key='pending17-'+crypto.randomUUID()
       data={b,bundle,outputs:{},workers:{}}
     }

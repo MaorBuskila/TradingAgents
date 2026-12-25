@@ -1,3 +1,4 @@
+import {rank} from '../../lib/v18/ranking.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -70,12 +71,12 @@ test('changed prices stop a pending graph',async t=>{
  assert.equal((await run()).error,'snapshot_changed')
 })
 
-test('v23.18 freezes an event selection across all 12 steps even if the technical scan is quiet',async t=>{
+test('v23.19 freezes an event selection across all 12 steps even if the technical scan is quiet',async t=>{
  const {b,DB,deps,run}=fixture(t)
- const top=b.top
+ Object.assign(b.rows[0],{pct:0,material:false,volRatio:1})
  b.selected=null;b.top=[]
  let calls=0
- deps.screen=async()=>{calls++;return {...b,selected:'NVDA',top,context:{asOf:new Date(deps.now).toISOString()}}}
+ deps.screen=async()=>{calls++;return rank(b,{bySymbol:{NVDA:[{score:92,publishedAt:'2026-12-24T18:00Z'}]}},{},{},deps.now)}
  deps.supplement=async packet=>({...packet,evidence:[...packet.evidence,{ref:'E14',role:'news',data:{items:[]}}]})
  let step=await run()
  for(const role of ROLES){
@@ -89,5 +90,10 @@ test('v23.18 freezes an event selection across all 12 steps even if the technica
  assert.equal(step.status,'complete')
  assert.equal((await run()).symbol,'NVDA')
  assert.equal(calls,1)
+ assert.equal(step.comparison.changed,true)
+ assert.deepEqual(step.comparison.technical,[])
+ assert.equal(step.comparison.without.news,null)
+ assert.deepEqual(step.comparison.enriched,['NVDA'])
+ assert.deepEqual((await brief(DB,b.day)).context.comparison,step.comparison)
  assert.equal((await brief(DB,b.day)).analysis.supported,10)
 })

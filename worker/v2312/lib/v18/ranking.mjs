@@ -4,7 +4,7 @@ import {describe} from '../morning14/brief.mjs'
 const points=x=>Number.isFinite(x)?Math.min(100,Math.max(0,x)):0
 // Compare absolute moves only after checking the original eligibility rules.
 // Context can promote research, never change the price ledger or approve a trade.
-export function rank(b,news,macro,social,now){
+function candidates(b,news,macro,social,now){
   const close=windowOf(b.day,'early')?.start-1800000
   const decisions=[]
   for(const row of b.rows){
@@ -27,9 +27,33 @@ export function rank(b,news,macro,social,now){
     decisions.push({...row,score,reasons,stories,attention:attention??null})
   }
   decisions.sort((a,z)=>z.score-a.score||Math.abs(z.pct)-Math.abs(a.pct)||a.symbol.localeCompare(z.symbol))
+  return decisions
+}
+
+// scan() already orders material rows by verified priority, absolute move and
+// ticker. Reuse that exact baseline. Running the enriched scorer with no feeds
+// would lose its priority order. All variants share one snapshot and cutoff.
+export function rank(b,news,macro,social,now){
+  const decisions=candidates(b,news,macro,social,now)
   const top=decisions.slice(0,3)
+  const baseline=b.rows.filter(r=>r.material)
+  const technical=baseline.slice(0,3).map(r=>r.symbol)
+  const enriched=top.map(r=>r.symbol)
+  const added=enriched.filter(s=>!technical.includes(s))
+  // A changed leader measures sensitivity to a feed, not subsequent return.
+  const leader=(n,m,s)=>candidates(b,n,m,s,now)[0]?.symbol??null
+  const comparison={
+    technical,enriched,technicalEligible:baseline.length,enrichedEligible:decisions.length,
+    changed:technical[0]!==enriched[0],overlap:enriched.length-added.length,
+    added,dropped:technical.filter(s=>!enriched.includes(s)),
+    without:{
+      news:leader({},macro,social),
+      macro:leader(news,{},social),
+      social:leader(news,macro,{})
+    }
+  }
   const context={asOf:new Date(now).toISOString(),macro,newsSources:news.sources,socialSources:social.sources,
-    eligible:decisions.length,technicalPick:b.selected,newsCovered:Object.keys(news.bySymbol??{}).filter(s=>news.bySymbol[s]?.length).length,
+    comparison,eligible:decisions.length,technicalPick:technical[0]??null,newsCovered:Object.keys(news.bySymbol??{}).filter(s=>news.bySymbol[s]?.length).length,
     attentionCovered:Object.keys(social.bySymbol??{}).filter(s=>social.bySymbol[s]?.confidence!=='missing'&&social.bySymbol[s]?.attention!=null).length}
   return describe({...b,context,top,selected:top[0]?.symbol??null})
 }

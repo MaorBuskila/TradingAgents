@@ -8,10 +8,10 @@ async function optional(fn,id){
 }
 export async function screen(env,b,now){
   const [n,m,s]=await Promise.all([
-    optional(()=>events(env,now),'news'),optional(()=>macro(b.rows,now),'macro'),optional(()=>social(now),'social')
+    optional(()=>events(env,now,fetch,b.rows),'news'),optional(()=>macro(b.rows,now),'macro'),optional(()=>social(now),'social')
   ])
   return rank(b,n,m,s,now)
 }
 export async function supplement(bundle,b){
-  return enrich(bundle,b,await optional(()=>posts(bundle.symbol),'posts'))
+  return enrich(bundle,b,await optional(()=>posts(bundle.symbol,Date.parse(b.context.asOf)),'posts'))
 }

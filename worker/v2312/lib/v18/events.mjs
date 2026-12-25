@@ -1,5 +1,6 @@
 // Single bounded watchlist pass, separate from in-depth issuer research.
 // Priority measures screening interest, not direction or expected return.
+import {recent8K} from '../research13/filings.mjs'
 import {SYMBOLS} from '../alpaca/adapter.mjs'
 const HOUR=3600000, iso=n=>new Date(n).toISOString()
 const ids=Object.freeze({
@@ -12,7 +13,7 @@ const ids=Object.freeze({
   V:1403161,MA:1141391,XOM:2115436,CVX:93410,CAT:18230,GE:40545,BA:12927,
   DIS:1744489,CRH:849395,CTSH:1058290
 })
-const names = {
+export const names = {
   NVDA:'Nvidia',AAPL:'Apple',MSFT:'Microsoft',AMZN:'Amazon',GOOGL:'Alphabet|Google',META:'Meta Platforms|Meta',
   TSLA:'Tesla',AVGO:'Broadcom',AMD:'Advanced Micro Devices|AMD',INTC:'Intel',
   QCOM:'Qualcomm',MU:'Micron',AMAT:'Applied Materials',LRCX:'Lam Research',ADI:'Analog Devices',
@@ -84,6 +85,7 @@ function article(item,now){
 }
 // Latest SEC current-filings Atom feed. An 8-K notification alone does not
 // establish the event's details. Only recognized issuer CIKs can enter the scan.
+const secScore=items=>items.some(i=>['1.01','1.02','1.03','2.01','2.02','2.05','2.06','4.02','5.01','5.02'].includes(i))?96:74
 function filings(raw,now){
   if(!/<feed\b/i.test(raw)||!/<\/feed>/i.test(raw)||/<!DOCTYPE|<!ENTITY/i.test(raw))throw Error('invalid')
   const entries=[...raw.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)]
@@ -97,14 +99,13 @@ function filings(raw,now){
     const accession=xml.match(/\b(\d{10}-\d{2}-\d{6})\b/)?.[1]
     if(!symbol||!publishedAt||!accession)continue
     const items=[...new Set([...xml.matchAll(/\bItem\s+(\d\.\d\d)\b/gi)].map(m=>m[1]))].slice(0,8)
-    const important=items.some(i=>['1.01','1.02','1.03','2.01','2.02','2.05','2.06','4.02','5.01','5.02'].includes(i))
     const url='https://www.sec.gov/Archives/edgar/data/'+cik+'/'+accession.replaceAll('-','')+'/'+accession+'-index.htm'
     const title=symbol+' SEC '+label.split(' ')[0]+(items.length?' · '+items.join(', '):'')+' · '+accession
-    rows.push({symbol,origin:symbol,related:false,title,url,publishedAt,source:'SEC',category:'8-K',items,score:important?96:74})
+    rows.push({symbol,origin:symbol,related:false,title,url,publishedAt,source:'SEC',category:'8-K',items,score:secScore(items)})
   }
   return {rows,capped:entries.length>=100}
 }
-async function read(url,headers,fetchImpl){
+async function read(url,headers,fetchImpl,maxBytes=1500000){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6000)
   try{
     const r=await fetchImpl(url,{redirect:'error',headers,signal:ctrl.signal})
@@ -119,7 +120,7 @@ async function read(url,headers,fetchImpl){
         const {value,done}=await reader.read()
         if(done)break
         size+=value.byteLength
-        if(size>1500000)throw Error('invalid')
+        if(size>maxBytes)throw Error('invalid')
         text+=decoder.decode(value,{stream:true})
       }
       return text+decoder.decode()
@@ -127,39 +128,88 @@ async function read(url,headers,fetchImpl){
   }catch(e){if(ctrl.signal.aborted)throw Error('timeout');throw e}
   finally{clearTimeout(timer)}
 }
-export async function events(env={},now=Date.now(),fetchImpl=fetch){
-  const keys=[env.APCA_API_KEY_ID,env.APCA_API_SECRET_KEY]
-  const sources=await Promise.all(['alpaca','sec'].map(async id=>{
-    let rows=[],status='ok',capped=false
-    try{
-      if(id==='sec'){
-        const url='https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&owner=exclude&count=100&output=atom'
-        const ua=env.SEC_USER_AGENT||'TradingAgentsDev/23.18 (MaorBuskila research https://github.com/MaorBuskila/TradingAgents/issues)'
-        const sec=filings(await read(url,{'User-Agent':ua,Accept:'application/atom+xml'},fetchImpl),now)
-        rows=sec.rows;capped=sec.capped
-      }else{
-        if(!keys.every(k=>typeof k==='string'&&/^[!-~]{1,512}$/.test(k)))throw Error('missing_credentials')
-        const params=new URLSearchParams({symbols:SYMBOLS.join(','),limit:'50',sort:'desc',include_content:'false',
-          start:iso(now-96*HOUR),end:iso(now-16*60000)})
-        const headers={'APCA-API-KEY-ID':keys[0],'APCA-API-SECRET-KEY':keys[1]}
-        for(let page=0;page<3;page++){
-          const raw=await read('https://data.alpaca.markets/v1beta1/news?'+params,headers,fetchImpl)
-          const data=JSON.parse(raw)
-          if(!Array.isArray(data?.news))throw Error('invalid')
-          for(const item of data.news.slice(0,50))rows.push(...article(item,now))
-          const token=data.next_page_token
-          capped=!!token
-          if(!token)break
-          if(typeof token!=='string'||token.length>1200||token===params.get('page_token'))throw Error('invalid')
-          params.set('page_token',token)
-        }
-      }
-    }catch(e){
-      status=['missing_credentials','denied','throttled','invalid','timeout'].includes(e?.message)?e.message:e instanceof SyntaxError?'invalid':'unavailable'
-      capped ||= rows.length>0
+const failure=e=>['missing_credentials','denied','throttled','invalid','timeout','identity_mismatch'].includes(e?.message)
+  ?e.message:e instanceof SyntaxError?'invalid':'unavailable'
+const ua=env=>env.SEC_USER_AGENT||'TradingAgentsDev/23.19 (MaorBuskila research https://github.com/MaorBuskila/TradingAgents/issues)'
+
+async function newsPageScan(id,symbols,pages,keys,now,fetchImpl){
+  const rows=[]
+  let status='ok',capped=false
+  try{
+    if(!keys.every(k=>typeof k==='string'&&/^[!-~]{1,512}$/.test(k)))throw Error('missing_credentials')
+    const params=new URLSearchParams({symbols:symbols.join(','),limit:'50',sort:'desc',include_content:'false',
+      start:iso(now-96*HOUR),end:iso(now-16*60000)})
+    const headers={'APCA-API-KEY-ID':keys[0],'APCA-API-SECRET-KEY':keys[1]}
+    for(let page=0;page<pages;page++){
+      const raw=await read('https://data.alpaca.markets/v1beta1/news?'+params,headers,fetchImpl)
+      const data=JSON.parse(raw)
+      if(!Array.isArray(data?.news))throw Error('invalid')
+      for(const item of data.news.slice(0,50))rows.push(...article(item,now).filter(x=>symbols.includes(x.origin)))
+      const token=data.next_page_token
+      capped=!!token
+      if(!token)break
+      if(typeof token!=='string'||token.length>1200||token===params.get('page_token'))throw Error('invalid')
+      params.set('page_token',token)
     }
-    return {id,status,capped,rows:rows.filter(r=>!keys.some(k=>k&&JSON.stringify(r).includes(k)))}
-  }))
+  }catch(e){
+    status=failure(e)
+    capped ||= rows.length>0
+  }
+  return {id,status,capped,rows}
+}
+async function atom(env,now,fetchImpl){
+  const id='sec'
+  try{
+    const url='https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&owner=exclude&count=100&output=atom'
+    return {id,status:'ok',...filings(await read(url,{'User-Agent':ua(env),Accept:'application/atom+xml'},fetchImpl),now)}
+  }catch(e){return {id,status:failure(e),rows:[],capped:false}}
+}
+
+// Reuse the issuer parser, with the narrower 96h screen cutoff. Check the
+// first three issuers in technical order without Atom notices. Pace requests
+// and stop the batch on a rate limit, authorization failure or timeout.
+async function notices(symbols,env,now,fetchImpl){
+  const checks=[],rows=[]
+  for(const symbol of symbols.slice(0,3)){
+    await new Promise(resolve=>setTimeout(resolve,160))
+    try{
+      const cik=String(ids[symbol]).padStart(10,'0')
+      const raw=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json',
+        {'User-Agent':ua(env),Accept:'application/json'},fetchImpl,7*1024*1024))
+      if(String(raw?.cik).padStart(10,'0')!==cik||!Array.isArray(raw?.tickers)||!raw.tickers.includes(symbol))
+        throw Error('identity_mismatch')
+      const r=raw.filings?.recent
+      if(!Array.isArray(r?.form)||r.form.length>40000||
+        ['acceptanceDateTime','filingDate','accessionNumber'].some(k=>!Array.isArray(r[k])||r[k].length!==r.form.length))
+        throw Error('invalid')
+      const found=recent8K(raw,symbol,iso(now)).filter(x=>stamp(x.publishedAt,now))
+      for(const notice of found)rows.push({...notice,origin:symbol,related:false,score:secScore(notice.items)})
+      checks.push({symbol,status:'ok',count:found.length})
+    }catch(e){
+      const status=failure(e)
+      checks.push({symbol,status})
+      if(['throttled','denied','timeout','unavailable'].includes(status))break
+    }
+  }
+  const success=checks.filter(c=>c.status==='ok').length
+  return {id:'sec-submissions',status:success===checks.length?'ok':success?'partial':checks.at(-1).status,
+    capped:success<symbols.length,checks,rows}
+}
+
+export async function events(env={},now=Date.now(),fetchImpl=fetch,screen=[]){
+  const keys=[env.APCA_API_KEY_ID,env.APCA_API_SECRET_KEY]
+  const [news,sec]=await Promise.all([newsPageScan('alpaca',SYMBOLS,3,keys,now,fetchImpl),atom(env,now,fetchImpl)])
+  const sources=[news,sec]
+  const symbols=[...new Set(screen.map(r=>r.symbol).filter(s=>SYMBOLS.includes(s)))]
+  const gaps=symbols.filter(s=>!news.rows.some(x=>!x.related&&x.symbol===s))
+  const unchecked=symbols.filter(s=>!sec.rows.some(x=>x.symbol===s))
+  const extra=[]
+  if(gaps.length&&news.status==='ok'&&news.capped)
+    extra.push(newsPageScan('alpaca-gap',gaps,1,keys,now,fetchImpl))
+  if(unchecked.length&&sec.status!=='throttled')
+    extra.push(notices(unchecked,env,now,fetchImpl))
+  sources.push(...await Promise.all(extra))
+  for(const source of sources)source.rows=source.rows.filter(r=>!keys.some(k=>k&&JSON.stringify(r).includes(k)))
   const bySymbol=Object.fromEntries(SYMBOLS.map(s=>[s,[]]))
   const rows=sources.flatMap(s=>s.rows)
   for(const row of rows)row.score=Math.max(1,row.score-Math.floor((now-Date.parse(row.publishedAt))/(12*HOUR))*6)
@@ -168,5 +218,5 @@ export async function events(env={},now=Date.now(),fetchImpl=fetch){
     const list=bySymbol[row.symbol]
     if(list.length<3&&!list.some(prev=>prev.url===row.url||normalized(prev.title)===normalized(row.title)))list.push(row)
   }
-  return {bySymbol,asOf:iso(now),sources:sources.map(({id,status,capped,rows})=>({id,status,capped,count:new Set(rows.filter(r=>!r.related).map(r=>r.url)).size}))}
+  return {bySymbol,asOf:iso(now),sources:sources.map(({rows,...meta})=>({...meta,count:new Set(rows.filter(r=>!r.related).map(r=>r.url)).size}))}
 }
