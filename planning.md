@@ -11,7 +11,7 @@
 
 | מזהה | מצב ובעלות | פעולה ותנאי סיום |
 |---|---|---|
-| S1-CHECK | IN PROGRESS · audit-64b822 | lab/stage1-nvda @ 8cfcd7a5 · stage1/ · 2026-12-25T23:59 UTC · בדיקה בקריאה בלבד של מחירים, SEC ותלות במארח. |
+| S1-CHECK | DONE · audit-64b822 | 2026-12-26T00:01 UTC · [lab/stage1-nvda · stage1/](https://github.com/MaorBuskila/TradingAgents/tree/8cfcd7a582b12baf037258741b66c88af109b397/stage1) ללא שינוי מאז 8cfcd7a5. סקירה, test-gate ‏3/3 ו־3 בדיקות דמה ל־confirm, ללא ריצה חיה. S1-04 · data/collect.mjs מרענן מחירים ו־10-Q, אך engine/confirm.mjs דורש חלון תואם, מאפס priceFinal ומקובע עם data/fallback.mjs לדוח 2026-10-25. להוכיח גלגול יום ודוח חדש עם אימות. S1-07 · לפי README ו־engine/session.mjs נדרש מארח לצעדים ומזהה חדש לאיסוף שנקטע. להוכיח סיום ללא המשך שיחה, רענון עקבי והתאוששות ללא כפילות. |
 | S1-04 | IN PROGRESS · ניהול מרכזי / נתונים | stage1/data · במארח נאספו 50 סגירות ואומת דוח מסוים. נדרשים חלון מתגלגל, סופיות מחירים וגילוי דיווח חדש. |
 | S1-07 | IN PROGRESS · ניהול מרכזי / קבלה | stage1/engine + stage1/ui · קבלה חלקית. אחרי S1-04 להוכיח הרצה בחלון חדש בלי המשך שיחה, אותה החלטה וראיות ברענון והתאוששות ללא כפילות. |
 
