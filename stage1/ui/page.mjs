@@ -28,7 +28,7 @@ ul{padding-inline-start:20px;margin:8px 0}li{margin-bottom:4px}code{direction:lt
 @media(max-width:740px){.grid{grid-template-columns:minmax(0,1fr);gap:6px}article,figure,#start{padding:14px}header{gap:10px}nav{gap:12px}.legend{gap:9px}}
 </style></head><body><main>
 <header><strong dir="ltr"><span class="accent">NVDA</span> / Research Lab</strong><nav><a href="/archive">מחקר קודם</a><button id="refresh">רענון</button><button id="open" class="primary">מחקר חדש</button></nav></header>
-<form id="start" hidden><h2>שאלת מחקר על NVDA</h2><label>מה חשוב לבדוק?<textarea id="ask" rows="3" maxlength="400" required placeholder="למשל, האם השינוי בהכנסות תומך במגמת המחיר?"></textarea></label>
+<form id="start" hidden><button id="metrics" type="button" class="primary">דוח מדדים אוטומטי על NVDA</button><p>חישוב לפי כללים ללא מודל שפה. שאלת מחקר חופשית במסלול הנפרד למטה.</p><h2>שאלת מחקר על NVDA</h2><label>מה חשוב לבדוק?<textarea id="ask" rows="3" maxlength="400" required placeholder="למשל, האם השינוי בהכנסות תומך במגמת המחיר?"></textarea></label>
 <div class="row"><small>פתיחת מחקר מתחילה איסוף נתונים. להמשך יש להעביר את מזהה ההרצה ל־ChatGPT דרך MCP.</small><button id="submit" type="submit" class="primary">התחלת מחקר</button></div></form>
 <aside id="message" role="status">טוען את נתוני המחקר…</aside>
 <div id="body" hidden>
@@ -118,7 +118,7 @@ function render(s){
 }
 let pinned=new URL(location.href).searchParams.get('run'),busy=false,last=null;
 async function load(start){
- if(busy)return;busy=true;$('submit').disabled=$('refresh').disabled=true;
+ if(busy)return;busy=true;$('metrics').disabled=$('submit').disabled=$('refresh').disabled=true;
  const run=start?.run??pinned;set('message',start?'מתחיל איסוף נתונים…':'טוען…');
  try{
   if(run!==null&&!/^[a-z0-9-]{1,32}$/.test(run))throw Error('מזהה הרצה לא תקין');
@@ -129,9 +129,10 @@ async function load(start){
   if(!s.run||run&&s.run!==run||last?.run===s.run&&last.envelope?.decision_id&&last.envelope.decision_id!==s.envelope?.decision_id)throw Error('מזהה ההרצה או ההחלטה אינו תואם');
   render(s);last=s;pinned=s.run;history.replaceState(null,'','?run='+encodeURIComponent(pinned));set('message','');$('start').hidden=true;
  }catch(e){set('message',e.message);$('body').hidden=true;last=null;if(!run)$('start').hidden=false}
- finally{busy=false;$('submit').disabled=$('refresh').disabled=false}
+ finally{busy=false;$('metrics').disabled=$('submit').disabled=$('refresh').disabled=false}
 }
 $('refresh').onclick=()=>load();$('open').onclick=()=>{$('start').hidden=!$('start').hidden;if(!$('start').hidden)$('ask').focus()};
+$('metrics').onclick=()=>{const run='metrics-'+crypto.randomUUID().slice(0,24);load({run,symbol:'NVDA',mode:'metrics',question:'מדדי מחיר ורווחיות של NVDA לפי הנתונים הזמינים'})};
 $('start').onsubmit=e=>{e.preventDefault();if($('ask').value.trim())load({run:'nvda-'+crypto.randomUUID().slice(0,24),symbol:'NVDA',question:$('ask').value.trim()})};
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(last)draw(last.input||{})},120)});
 load()

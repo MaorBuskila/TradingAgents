@@ -42,3 +42,29 @@ export function verifyFiling(sources,w){
  check(Number.isFinite(w.revenue)&&w.revenue>0&&Number.isFinite(w.income)&&w.revenue===report.usd_millions.revenue&&w.income===report.usd_millions.net_income,'host filing mismatch')
  return {...report,accession,documentUrl:url}
 }
+
+// Public contact only. The caller must respect SEC rate limits and stop on throttling.
+export const secHeaders=Object.freeze({'User-Agent':'TradingAgents-NVDA-Lab/1.0 (+https://github.com/MaorBuskila/TradingAgents/issues)'})
+export const submissionsUrl='https://data.sec.gov/submissions/CIK0001045810.json'
+export function selectSubmission(data,asOf,baseline){
+ const recent=data?.filings?.recent,cutoff=asOf.slice(0,10)
+ check(Number(data?.cik)===1045810&&validDay(cutoff)&&Array.isArray(recent?.form),'SEC submissions identity')
+ for(const key of ['filingDate','reportDate','accessionNumber','primaryDocument'])
+   check(Array.isArray(recent[key])&&recent[key].length===recent.form.length,'SEC submissions shape')
+ const reports=[]
+ recent.form.forEach((form,i)=>{
+   if(form!=='10-Q')return
+   const date=recent.filingDate[i],period=recent.reportDate[i],accession=recent.accessionNumber[i]
+   check(validDay(date),'SEC submission date')
+   if(date>=cutoff)return
+   check(validDay(period)&&period<=date,'SEC submission period')
+   reports.push({date,period,accession,filename:recent.primaryDocument[i]})
+ })
+ reports.sort((a,b)=>b.period.localeCompare(a.period)||b.date.localeCompare(a.date))
+ const r=reports[0]
+ check(r&&(!baseline||r.period>=baseline.period)&&reports.every(x=>x===r||x.period!==r.period||x.date!==r.date),'missing or ambiguous SEC submission')
+ const documentUrl=filingUrl(r.accession,r.period)
+ check(r.filename===documentUrl.split('/').at(-1),'unexpected SEC document')
+ if(baseline?.url===documentUrl)check(baseline.date===r.date&&baseline.period===r.period,'SEC submission conflict')
+ return {date:r.date,period:r.period,accession:r.accession,documentUrl}
+}

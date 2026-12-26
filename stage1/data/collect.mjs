@@ -1,6 +1,7 @@
 // Single NVDA lab. All GET destinations and symbols are fixed. No credential forwarding.
 import archive from '../../cloud245/private/input.json' with {type:'json'}
-import {companyFactsUrl,selectFiling} from './filing.mjs'
+import {alternate,corroborate} from './alternate.mjs'
+import {companyFactsUrl,selectFiling,secHeaders,submissionsUrl,selectSubmission} from './filing.mjs'
 import {documents,stockHistory,publicReport} from './fallback.mjs'
 const DAY=86400000
 const closed=new Set(('2024-01-01 2024-01-15 2024-02-19 2024-03-29 2024-05-27 2024-06-19 2024-07-04 2024-09-02 2024-11-28 2024-12-25 '+
@@ -81,7 +82,7 @@ function policy(body,asOf){
  }
  throw Error('missing DFF')
 }
-export async function collect({get=fetch,now=Date.now()}={}){
+export async function collect({get=fetch,now=Date.now(),extended=false}={}){
  const asOf=new Date(now).toISOString(),expectedDay=lastSession(now),errors={},refreshed=[]
  check(asOf.slice(0,10)>=archive.sources.prices.date,'archive beyond cutoff')
  const out=structuredClone(archive)
@@ -92,16 +93,27 @@ export async function collect({get=fetch,now=Date.now()}={}){
    requests++
    const html=Object.hasOwn(documents,key)
    try{
-    const res=await get(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{Accept:html?'text/html':key==='dff'?'text/csv':'application/json'}})
+    const res=await get(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{...(['sec','submissions','publicReport'].includes(key)?secHeaders:{}),Accept:html?'text/html':key==='dff'?'text/csv':'application/json'}})
     check(res.ok,'HTTP '+res.status)
     results[key]=html||key==='dff'?await res.text():await res.json()
    }catch(e){errors[key]=/^HTTP \d+$/.test(e.message)?e.message:'fetch failed'}
  }
  await Promise.all(Object.entries(urls).map(request))
  // Fallback on unavailability only. Never override contradictory provider data.
- const fallback=Object.entries(documents).filter(([key])=>key==='publicPrices'?
-   errors.prices||errors.confirmation:errors.sec)
- await Promise.all(fallback.map(request))
+ let submission
+ async function filingFallback(){
+   if(!errors.sec||errors.sec==='HTTP 429')return
+   if(extended){
+     await request(['submissions',submissionsUrl])
+     if(errors.submissions==='HTTP 429')return
+     if(!errors.submissions){
+       try{submission=selectSubmission(results.submissions,asOf,archive.sources.sec)}
+       catch{errors.submissions='invalid SEC metadata';return}
+     }
+   }
+   await request(['publicReport',submission?.documentUrl??documents.publicReport])
+ }
+ await Promise.all([filingFallback(),(errors.prices||errors.confirmation)&&request(['publicPrices',documents.publicPrices])])
  const add=(key,value)=>{out.sources[key]={...value,origin:'refresh',retrievedAt:new Date().toISOString()};refreshed.push(key)}
  try{
    const history=verifiedHistory(results.prices,results.confirmation,expectedDay)
@@ -124,7 +136,7 @@ export async function collect({get=fetch,now=Date.now()}={}){
  try{if(results.dff)add('dff',policy(results.dff,asOf))}catch{errors.dff='unverified DFF'}
  if(results.publicReport){
   try{
-    const sec=publicReport(results.publicReport,asOf,archive.sources.sec)
+    const sec=publicReport(results.publicReport,asOf,archive.sources.sec,submission)
     out.sources.secArchive=out.sources.sec
     add('sec',sec)
   }catch(e){errors.publicReport=e.message}
@@ -152,6 +164,21 @@ export async function collect({get=fetch,now=Date.now()}={}){
    out.limitations=['50 published closes only. Corporate actions not verified. No execution.',confirmed?'Only two recent closes cross-checked.':'Single price source. No finality or trading signals.']
    priceFinal=confirmed
   }catch(e){errors.publicPrices=e.message.startsWith('Cannot')?'invalid price source':e.message}
+ }
+ // New publishers may replace an outage, never contradict a received quote.
+ if(extended&&expectedDay&&errors.prices&&errors.confirmation&&errors.publicPrices&&!refreshed.includes('prices')){
+   const counted=(url,opts)=>{check(requests<9,'request cap');requests++;return get(url,opts)}
+   try{
+     const previous=d=>lastSession(Date.parse(d+'T00:00:00Z'))
+     const {history,url,title}=await alternate(counted,expectedDay,previous)
+     const other=await corroborate(counted,history)
+     check(other&&history.length===50&&history.at(-1).day===expectedDay,'unconfirmed alternate')
+     Object.assign(out,{history50:history,bars:history.slice(-2),priceId:await hash(history),source:title,
+       indicators:indicators(history),indicatorHistoryCount:50,quality:{status:'unconfirmed',independentConfirmation:false,issues:[],warnings:['Feed independence unknown']}})
+     add('prices',{title,url,date:expectedDay})
+     add('confirmation',{title:other.title,url:other.url,date:expectedDay})
+     out.limitations=['50 raw closes. Two publishers agree on the latest two closes. No settlement or corporate action confirmation.']
+   }catch(e){errors.alternate=String(e.message).slice(0,120)}
  }
  out.price_as_of=priceFinal?expectedDay+'T23:00:00.000Z':asOf
  out.limitations.push('Only sources marked refresh were fetched successfully. Archive records are dated context. Price timestamp denotes confirmation cutoff or attempted lookup.')

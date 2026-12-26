@@ -1,11 +1,20 @@
 import legacy from '../../cloud245/worker.mjs'
 import {page} from '../ui/page.mjs'
 import {read,start,step,compact} from './session.mjs'
+import {metrics} from './metrics.mjs'
+async function launch(db,p){
+ const auto=p.op==='metrics'
+ if(typeof p.run!=='string'||p.run.startsWith('metrics-')!==auto)throw Error('run mode mismatch')
+ const s=await start(db,{run:p.run,symbol:p.symbol,question:p.question,web:p.web,...(auto?{mode:'metrics'}:{})})
+ if(auto&&s.mode!=='metrics')throw Error('existing run mode mismatch')
+ return auto&&s.status==='open'?metrics(db,p.run):s
+}
 const headers={'cache-control':'no-store'}
 const json=(x,status=200)=>Response.json(x,{status,headers})
 async function host(db,a,p){
  if(a.action==='step'){
-  if(p.op==='start')return compact(await start(db,p))
+  if(p.op==='start'||p.op==='metrics')return compact(await launch(db,p))
+  if(p.run?.startsWith('metrics-'))throw Error('reserved run')
   if(p.op==='step')return compact(await step(db,p))
  }
  if(a.action==='read'){
@@ -23,7 +32,7 @@ export default {async fetch(req,env){
   const reply=result=>json({jsonrpc:'2.0',id,result})
   if(method==='tools/list'){
    const r=await (await legacy.fetch(req,env)).json()
-   r.result.tools[0].description='NVDA. In choice_json use {stage1:true,op,run}. Read action for read, trace, audit. Step action for start (+symbol,question) or step (+revision,actor,reason,choice). Choices returns_risk with window, calc with args and sources, delegate with agent task sources, assigned agent submit with text citing own calculation, final text with [eN]. Unmarked calls use legacy archive.'
+   r.result.tools[0].description='NVDA. In choice_json use {stage1:true,op,run}. Read action for read, trace, audit. Step action for metrics (fixed statistical report, no LLM, metrics- run prefix, symbol and question), start (+symbol,question) or step (+revision,actor,reason,choice). Choices returns_risk with window, calc with args and sources, delegate with agent task sources, assigned agent submit with text citing own calculation, final text with [eN]. Unmarked calls use legacy archive.'
    return json(r)
   }
   if(method==='tools/call'&&params?.name==='nvda245_research'){
@@ -44,7 +53,8 @@ export default {async fetch(req,env){
   }
  }
  if(path==='/stage1/start'&&req.method==='POST'&&req.headers.get('origin')===u.origin&&req.headers.get('content-type')==='application/json'){
-  try{return json(await start(db,(({run,symbol,question})=>({run,symbol,question}))(await req.json())))}catch(e){return json({error:e.message.slice(0,250)},409)}
+  try{const {run,symbol,question,mode}=await req.json()
+   return json(await launch(db,{run,symbol,question,op:mode==='metrics'?'metrics':'start'}))}catch(e){return json({error:e.message.slice(0,250)},409)}
  }
  return legacy.fetch(req,env)
 }}

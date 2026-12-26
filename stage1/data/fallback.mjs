@@ -33,14 +33,20 @@ export function stockHistory(html,end,previous){
  check(history.length===50,'short history')
  return history.reverse()
 }
-export function publicReport(html,asOf,baseline){
- check(asOf.slice(0,10)>'2026-12-09'&&html.length<14e6,'filing cutoff')
+export function publicReport(html,asOf,baseline,submission){
+ const {date,period,accession,documentUrl:url}=submission??{
+   date:'2026-12-09',period:'2026-10-25',accession:'0001045810-26-000101',documentUrl:documents.publicReport
+ }
+ check(date<asOf.slice(0,10)&&period<=date&&html.length<14e6,'filing cutoff')
  const body=plain(html)
  check(/NVIDIA Corporation/i.test(body)&&/\bNVDA\b/.test(body)&&/10-Q/.test(body),'filing issuer mismatch')
- const income=body.match(/Condensed Consolidated Statements of Income\s*\(In millions, except per share data\)\s*\(Unaudited\) Three Months Ended Nine Months Ended Oct 25, 2026 Oct 26, 2025 Oct 25, 2026 Oct 26, 2025 Revenue \$\s*([\d,]+)\s[\s\S]{0,2100}?Net income \$\s*([\d,]+)\s/i)
+ const income=body.match(/Condensed Consolidated Statements of Income\s*\(In millions, except per share data\)\s*\(Unaudited\) Three Months Ended (?:((?:Six|Nine) Months Ended) )?([A-Za-z]+ \d{1,2}, \d{4}) [A-Za-z]+ \d{1,2}, \d{4} ((?:[A-Za-z]+ \d{1,2}, \d{4} ){0,2})Revenue \$\s*([\d,]+)\s[\s\S]{0,2100}?Net income \$\s*([\d,]+)\s/i)
  check(income,'missing income statement')
- const revenue=numeric(income[1]),net_income=numeric(income[2])
- check(baseline.url===documents.publicReport&&revenue===baseline.usd_millions.revenue&&net_income===baseline.usd_millions.net_income,'filing changed')
- return {title:'SEC · NVDA 10-Q',url:documents.publicReport,date:'2026-12-09',period:'2026-10-25',accession:'0001045810-26-000101',usd_millions:{revenue,net_income},
-   note:'דוח רבעוני שנקרא מחדש מה־SEC. אין אימות שזה הדוח האחרון. הנתונים במיליוני דולרים.'}
+ const label=new Date(period+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
+ check(income[2]===label&&(income[1]?income[3].startsWith(label+' ')&&income[3].split(',').length===3:!income[3]),'filing period mismatch')
+ const revenue=numeric(income[4]),net_income=numeric(income[5])
+ check(Number.isSafeInteger(revenue)&&revenue>0&&Number.isSafeInteger(net_income),'filing amounts')
+ if(!submission||baseline.url===url)check(baseline.url===url&&revenue===baseline.usd_millions.revenue&&net_income===baseline.usd_millions.net_income,'filing changed')
+ return {title:'SEC · NVDA 10-Q',url,date,period,accession,usd_millions:{revenue,net_income},
+   note:submission?'דוח רבעוני מזוהה לפי רשימת הדיווחים של ה־SEC. הנתונים במיליוני דולרים.':'דוח רבעוני שנקרא מחדש מה־SEC. אין אימות שזה הדוח האחרון. הנתונים במיליוני דולרים.'}
 }

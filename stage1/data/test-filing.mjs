@@ -45,3 +45,27 @@ test('reject conflicting facts and income from another filing',()=>{
  data.facts['us-gaap'].Revenues.units.USD.push(amounts(next,22))
  assert.throws(()=>selectFiling(data,retrievedAt))
 })
+
+import {selectSubmission,secHeaders} from './filing.mjs'
+import {publicReport} from './fallback.mjs'
+const submissions=()=>({cik:'0001045810',filings:{recent:{
+ form:['10-Q','10-Q'],filingDate:[first.filed,next.filed],reportDate:[first.end,next.end],
+ accessionNumber:[first.accn,next.accn],primaryDocument:['nvda-20261025.htm','nvda-20270425.htm']
+}}})
+const html='NVIDIA Corporation NVDA 10-Q Condensed Consolidated Statements of Income (In millions, except per share data) (Unaudited) Three Months Ended Apr 25, 2027 Apr 26, 2026 Revenue $ 20 and Net income $ 2 end'
+test('SEC submissions select a new 10-Q and bind the HTML period',()=>{
+ assert.match(secHeaders['User-Agent'],/TradingAgents/)
+ assert.equal(selectSubmission(submissions(),next.filed,old).documentUrl,old.url)
+ const metadata=selectSubmission(submissions(),retrievedAt,old)
+ assert.equal(metadata.documentUrl,proof.filing)
+ const sec=publicReport(html,retrievedAt,old,metadata)
+ assert.equal(verifyFiling({sec},{...proof,income:2}).accession,next.accn)
+ assert.throws(()=>publicReport(html.replace('Apr 25','Apr 24'),retrievedAt,old,metadata))
+})
+test('reject third-party document names, wrong issuer and inconsistent metadata',()=>{
+ for(const mutate of [x=>x.cik=1,x=>x.filings.recent.primaryDocument[1]='https://example.org/',x=>x.filings.recent.reportDate.pop()]){
+  const x=submissions()
+  mutate(x)
+  assert.throws(()=>selectSubmission(x,retrievedAt,old))
+ }
+})
