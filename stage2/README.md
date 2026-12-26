@@ -1,0 +1,59 @@
+# Stage 2 · isolated five-stock research
+
+Based on stage 1 at 35c0304c. No deployed code, MCP registration, scheduler,
+account data, orders or paid provider calls. Revert by dropping the isolated
+stage2 directory. Keep outputs and SQLite databases outside the repository.
+
+Use Node 24 with the initialized upstream submodule at
+d25ed9596a620534371509bad36966af32d732e0. For the engine and host modes,
+first build the existing LAB-245 bridge with its offline dependency cache.
+
+    node --experimental-transform-types stage2/run.mjs /tmp/metrics metrics
+    bash cloud245/engine/build.sh
+    LAB_ENGINE=1 node --experimental-transform-types --test stage2/{test,data/test,ui/test-render}.mjs
+    node --experimental-transform-types stage2/run.mjs /tmp/engine engine
+    node --experimental-transform-types stage2/run.mjs /tmp/host host
+    python stage2/ui/test.py /tmp/host.html
+
+A fresh prefix starts an independent batch. Append a symbol and a quoted
+question to run a single case. The metrics and engine CLIs compute all
+available metrics in fixed order, with the original evaluator and full
+bridge respectively. Only host mode interprets a question through caller
+decisions. The CLI prompts for JSON choices with name and reason. A finish
+can include a summary citing all evidence IDs in square brackets. Delegate
+requires agent, task and a host-provided report citing the evidence.
+The specialist transport validates the handoff, without a separate model.
+
+For programmatic operation use batch({file,requests,choose,read}) in batch.mjs.
+Supply unique {id,symbol,question} requests, one per ticker in a view, and
+a free read-only choose(context) returning a decision. A rendered-page read
+callback enables rechecking the pinned historical quarter. Without read the
+source is the frozen dataset. Keep distinct environments, inputs and modes in
+separate DBs. Retries restore the snapshot and replay accepted decisions
+against the same evidence. Up to three attempts and a 60-second lease per
+step. After process loss call again following lease expiry. No background
+poller or external side effects. IDs are immutable, use new IDs for new data.
+
+## Acceptance on 2026-12-26
+
+* NVDA, MSFT, SOFI, TSLA and XOM each have 50 Stock Analysis daily Close
+  observations for 2026-10-15 through 2026-12-24, excluding dividends.
+  The internal unadjusted-close label distinguishes Close from Adj. Close.
+  No finality or total-return claim. Historical snapshots link each issuer's
+  10-Q and use its quarterly and prior-year columns, in USD. SOFI uses
+  Total net revenue (GAAP) in thousands. This checks that line only.
+* All five source sets were rechecked with public host observations.
+  Prices for the four covered symbols matched 200 Dev closes within half a
+  cent. No Dev bars are included. No automatic discovery of newer filings.
+* Local stage 1 cached bridge exposing createEngine (bundle SHA256
+  158121e43435d21ad06c09d4ef854d5e701c4f5ddbda24c3bcf9a723a41c2526).
+  No clean rebuild in this environment. All 30 metrics agreed with the
+  evaluator. Interactive ChatGPT host selected return/yoy/equity for
+  NVDA, close/ma20 for MSFT, filing/yoy for SOFI, return/risk/risk
+  specialist for TSLA and yoy/return/macro for XOM. All five finished.
+  No news or commodity feed was provided. Zero data and AI provider credits,
+  excluding ChatGPT host usage. Fixture tests do not certify autonomy.
+* Standalone HTML reuses the stage 1 theme. HTML tests passed. Browser
+  navigation still requires Chromium. No integration with the active UI.
+  A live autonomous host, new-quarter discovery and browser acceptance are
+  outstanding. No production approval.
