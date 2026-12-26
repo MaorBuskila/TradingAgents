@@ -8,6 +8,7 @@ export function fixture() {
     const statement=disk.prepare(sql)
     return {
       run:()=>({meta:statement.run()}),
+      first:()=>statement.get()??null,
       bind(...values) {
         const args=values.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x)
         return {

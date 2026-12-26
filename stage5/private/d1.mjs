@@ -5,7 +5,9 @@ const utf8 = new TextEncoder()
 const decode = new TextDecoder('utf-8',{fatal:true})
 const date = s => typeof s==='string' && /^\d{4}-\d\d-\d\d$/.test(s) &&
   Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s
-const shape = (item,fields) => item && Object.keys(item).every(k=>fields.includes(k))
+const shape = (item,fields) => item && typeof item==='object' && !Array.isArray(item) &&
+  Object.keys(item).every(k=>fields.includes(k))
+const renderable = item => Object.entries(item).every(([k,v])=>typeof v==='string'||(k==='value'&&Number.isFinite(v)))
 const roles = ['בתיק','בתיק','מחוץ לתיק','מחוץ לתיק','מעקב מתחלף']
 function check(snapshot) {
   if(!shape(snapshot,['day','entries']) || !date(snapshot.day) ||
@@ -15,14 +17,14 @@ function check(snapshot) {
     if(!shape(e,['day','symbol','role','summary','close','change','report','sources','notices']) ||
        e.day!==snapshot.day || e.role!==roles[i] || typeof e.symbol!=='string' || !/^[A-Z]{1,6}$/.test(e.symbol) ||
        typeof e.summary!=='string' || !e.summary.trim() || !Number.isFinite(e.close) || e.close<=0 ||
-       !Number.isFinite(e.change) || !Array.isArray(e.notices) || !e.notices.every(n=>shape(n,['id','message'])) ||
+       !Number.isFinite(e.change) || !Array.isArray(e.notices) || !e.notices.every(n=>shape(n,['id','message'])&&subject(n.id)&&subject(n.message)) ||
        !Array.isArray(e.sources) || e.sources.length!==1 ||
        !/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[\w.-]+\.html?$/.test(e.sources[0]) ||
        !shape(e.report,['limitations','evidence','trace']) ||
        !Array.isArray(e.report.limitations) || !e.report.limitations.every(x=>typeof x==='string') ||
        !Array.isArray(e.report.evidence) || !e.report.evidence.some(item=>item.source===e.sources[0]) ||
-       !e.report.evidence.every(item=>shape(item,['id','label','value','source','unit'])) ||
-       !Array.isArray(e.report.trace) || !e.report.trace.every(t=>shape(t,['name','reason','agent','task'])))
+       !e.report.evidence.every(item=>shape(item,['id','label','value','source','unit']) && renderable(item)) ||
+       !Array.isArray(e.report.trace) || !e.report.trace.every(t=>shape(t,['name','reason','agent','task']) && renderable(t)))
       throw Error('invalid projected report')
   }
 }

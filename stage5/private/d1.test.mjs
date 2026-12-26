@@ -54,3 +54,50 @@ test('D1 rejects wrong keys, changed payload and swapped session',async t=>{
   disk.exec("UPDATE stage5_reports SET day='2026-12-22', payload=zeroblob(length(payload))")
   assert.equal(await reader.read(policy),null)
 })
+
+import {prerequisites,readiness} from './readiness.mjs'
+
+test('metadata preflight handles missing tables and configuration without requesting secrets',()=>{
+ const tables=['portfolio_draft','stage5_reports']
+ const keys=['S5_MODE','S5_OWNER','S5_KEY']
+ assert.deepEqual(prerequisites({tables:[],keys:[]}),[...tables,...keys])
+ assert.deepEqual(prerequisites({tables,keys}),[])
+})
+
+test('missing schema and revoked ownership never expose reports or bootstrap tables',async t=>{
+ const {disk,options,writer,reader}=fixture()
+ t.after(()=>disk.close())
+ const env={DB:options.db,S5_MODE:'five',S5_OWNER:options.ownerId,S5_KEY:btoa(String.fromCharCode(...options.key))}
+ const probe=(patch={})=>readiness({env,getChatGPTUser:options.getChatGPTUser,expected:day,...patch})
+ assert.equal(await probe({env:{}}),'disabled')
+ assert.equal(await probe({getChatGPTUser:()=>null}),'identity')
+ assert.equal(await probe({env:{...env,S5_KEY:'AA=='}}),'configuration')
+ assert.equal(await probe(),'unavailable:stage5_reports')
+ assert.equal(await reader.read(policy),null)
+ assert.equal(disk.prepare("SELECT count(*) n FROM sqlite_master WHERE name='stage5_reports'").get().n,0)
+ await writer.initialize()
+ assert.equal(await probe(),'unavailable')
+ await writer.put(snapshot)
+ disk.exec('PRAGMA query_only=ON')
+ assert.equal(await probe(),'readable')
+ assert.equal(await probe({env:{...env,S5_MODE:'portfolio'}}),'readable')
+ assert.equal(await probe({expected:'2026-12-23'}),'unavailable')
+ disk.exec("PRAGMA query_only=OFF; DELETE FROM portfolio_draft")
+ assert.equal(await probe(),'unavailable')
+ disk.exec('DROP TABLE portfolio_draft')
+ assert.equal(await probe(),'unavailable:portfolio_draft')
+ assert.equal(await reader.read(policy),null)
+})
+
+test('nested non-renderable data is rejected before writing',async t=>{
+ const {disk,writer}=fixture()
+ t.after(()=>disk.close())
+ await writer.initialize()
+ for(const change of [e=>e.notices.push({id:'x',message:{}}),
+   e=>e.report.evidence[0].value={},e=>e.report.trace[0].reason=['unexpected']]){
+   const bad=structuredClone(snapshot)
+   change(bad.entries[0])
+   await assert.rejects(writer.put(bad),/invalid/)
+ }
+ assert.equal(disk.prepare('SELECT count(*) n FROM stage5_reports').get().n,0)
+})

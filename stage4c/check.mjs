@@ -47,6 +47,7 @@ for(const {session:day} of days){
      series:(row?.bars??[]).map(({day,...bar})=>({...bar,date:day}))}
  })
  const initial={expected:day,checked:null,entries:[],stocks}
+ if(process.argv.includes("--encrypted"))await (await import("../stage5/private/bridge.mjs")).bridge(root,dev,initial,full)
  const render=(C,snapshot,extra={})=>renderToStaticMarkup(React.createElement(C,{today:day,landing:'home',initial,pilot:null,daily:false,snapshot,...extra}))
  const links=html=>[...html.matchAll(/data-review="([^"]+)"/g)].map(m=>m[1])
  const symbols=full.entries.map(e=>e.symbol)

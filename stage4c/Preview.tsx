@@ -16,10 +16,10 @@ export function Preview({entries,section,symbol,open}:{entries:Item[],section:st
   const current=entries.find(e=>e.symbol===symbol)
   const list=section==='portfolio'?entries.filter(e=>e.role==='בתיק'):entries
   if(!list.length||!['home','morning','research','portfolio'].includes(section)||(research&&!current))return null
-  return <section dir="rtl" data-dev-review="" style={{margin:'16px auto',maxWidth:1080,padding:'16px 18px',background:'#f4faf8',color:'#172f31',border:'1px solid #b6d7cd',borderRadius:16}}>
+  return <section dir="rtl" data-dev-review="" style={{margin:'16px auto',maxWidth:1080,overflowWrap:'anywhere',padding:'16px 18px',background:'#f4faf8',color:'#172f31',border:'1px solid #b6d7cd',borderRadius:16}}>
     <strong>מחקר יומי · Dev · <bdi>{entries[0].day}</bdi></strong>
     <p>נתוני מחקר גולמיים. ההודעות מוצגות כאן בלבד.</p>
-    <nav style={{display:'flex',gap:8,flexWrap:'wrap'}} aria-label="דוחות מחקר יומיים">
+    <nav style={{display:'flex',height:'auto',gap:8,flexWrap:'wrap'}} aria-label="דוחות מחקר יומיים">
       {list.map(e=><button key={e.symbol} data-review={e.symbol} aria-pressed={research&&current===e}
         style={{cursor:'pointer',textAlign:'right',background:'#fff',color:'#153f37',border:'1px solid #c0d9d3',borderRadius:10,padding:10,flex:'1 1 145px'}}
         onClick={()=>open(e.symbol)}>
