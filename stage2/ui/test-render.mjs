@@ -36,3 +36,15 @@ test('real five-stock replay isolates sources and selected ticker',async()=>{
     }
   }
 })
+
+test('development dashboard reuses research pages and handles missing reports', async()=>{
+  const {renderLab} = await import('./lab.mjs')
+  const html = renderLab([fixture, {symbol:'MSFT'}])
+  assert.match(html,/href="\/">מעבדת שלב 1/)
+  assert.match(html,/class="report" aria-label="NVDA" href="#stock-NVDA"/)
+  assert.match(html,/href="#overview">כל המניות/)
+  assert.doesNotMatch(html,/<script|<form|<iframe|class="report" aria-label="MSFT"/)
+  assert.match(html,/אין דוח מאומת להצגה/)
+  assert.match(renderLab([]),/טרם התקבלו דוחות/)
+  assert.throws(()=>renderLab([{symbol:'" onclick="malicious()'}]))
+})

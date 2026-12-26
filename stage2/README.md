@@ -57,3 +57,42 @@ poller or external side effects. IDs are immutable, use new IDs for new data.
   navigation still requires Chromium. No integration with the active UI.
   A live autonomous host, new-quarter discovery and browser acceptance are
   outstanding. No production approval.
+
+## Private lab extension · 2026-12-26
+
+The notes above describe the initial local milestone at 6512ec69. The
+following path is separate from the interactive CLI and SQLite runner.
+
+1. In a free research host, use data/latest.mjs refreshLatest for each symbol
+   with a public rendered-page reader, SEC submissions JSON and optional
+   index search. Supply the UTC observation date. This finds the latest
+   published price window and an eligible 10-Q before the closing day.
+   It excludes same-day filings, amendments and annual forms. A missing
+   submissions feed requires a public filing calendar and SEC verification.
+   The statistical comparison is one quarterly line, not full valuation.
+2. Keep the normalized array private. With a clean copy of the private v9
+   Worker source, pass its entry file, input array path and fresh batch key
+   to node stage2/lab/assemble.mjs. This isolated adapter reuses the exact
+   compiled engine and legacy handler. It checks the bridge bindings before
+   assembly. Review bindings again on any change to the base artifact.
+   Do not commit the assembled bundle, site IDs, batch keys or user outputs.
+3. Run node stage2/lab/probe.mjs WORKER_FILE offline. This uses a memory
+   bucket and checks read/write separation, stale rejection, five completions,
+   dashboard and legacy route. The hosted service uses conditional R2 writes
+   under a separate namespace. A decision list is atomic per symbol.
+4. A single cloud host reads the Stage 2 status, requests context per
+   symbol and submits revisioned decisions via the existing research tool.
+   It chooses tools and supplies interpretations. The Worker evaluates them,
+   persists evidence and checks citations. Read status before retrying.
+   A completed job is immutable. The private development dashboard at
+   /stage2 renders only finished jobs. The legacy root stays unchanged.
+5. Save the five MCP report objects locally in an array and run
+   node --experimental-transform-types stage2/lab/audit.mjs INPUTS REPORTS.
+   Separately review prose against the evidence. To test all modules run
+   LAB_ENGINE=1 node --experimental-transform-types --test stage2/{test,data/test,data/latest.test,host/test,ui/test-render}.mjs
+
+Scope is one independent research run over a newly collected snapshot.
+Collection runs in the host before packaging. Worker input is fixed for
+that batch. No unattended recurring ingestion, trading, external model,
+production release or automatic schedule changes. To roll back the lab,
+restore its previous private version, retaining the separate R2 records.
