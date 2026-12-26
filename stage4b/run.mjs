@@ -57,8 +57,17 @@ try{
   if(reports.length===5){
     const html=brief(model,holdings,{generatedAt:new Date(),refreshedAt:refresh.at,portfolioAsOf:refresh.portfolioAsOf,reused})
     const out=mode==='historical'?html.replace('<h1>תדריך בוקר</h1>','<h1>תדריך בוקר · בדיקה היסטורית</h1>'):html
-    writeFileSync(path('brief.tmp'),out)
-    renameSync(path('brief.tmp'),path('brief.html'))
+    // Retain the first completed artifact. A duplicate delivery must not
+    // overwrite its timestamp or label new research as a cache hit.
+    const output=path('brief.html')
+    if(mode==='historical' && reused && existsSync(output)){
+      const stored=readFileSync(output,'utf8')
+      const payload=s=>JSON.parse(s.split('id="model">')[1].split('</script>')[0])
+      assert.deepEqual(payload(stored),payload(out),'archived brief conflict')
+    }else{
+      writeFileSync(path('brief.tmp'),out)
+      renameSync(path('brief.tmp'),output)
+    }
     console.log({turns:reports.reduce((n,r)=>n+r.report.trace.length,0),credits:0})
   }else process.exitCode=2
 }finally{unlinkSync(lock)}
