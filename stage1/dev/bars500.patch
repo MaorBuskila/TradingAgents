@@ -1,0 +1,195 @@
+diff --git a/lib/alpaca/bars500.mjs b/lib/alpaca/bars500.mjs
+new file mode 100644
+index 0000000..5599f2c
+--- /dev/null
++++ b/lib/alpaca/bars500.mjs
+@@ -0,0 +1,26 @@
++import {SYMBOLS} from './adapter.mjs'
++import {windowBars} from './suite.mjs'
++
++export const offsets=Object.freeze([0,100,200,300,400])
++export function validStoredArgs(args){
++  if(!args||typeof args!=='object'||Array.isArray(args)||!SYMBOLS.includes(args.symbol)||
++    Object.keys(args).some(k=>!['symbol','offset','priceId'].includes(k)))return false
++  const {offset=0,priceId}=args
++  return offsets.includes(offset)&&(priceId===undefined?offset===0:
++    typeof priceId==='string'&&/^[0-9a-f]{64}$/.test(priceId))
++}
++
++// Read the same quality-gated window as suite.inputs. Pin the full content,
++// not just the last date, so corrections cannot silently mix across pages.
++export async function storedBars(env,args){
++  if(!validStoredArgs(args))throw Error('invalid_request')
++  const {symbol,offset=0}=args
++  const bars=await windowBars(env,symbol)
++  if(bars.length!==500)throw Error('price_review_required')
++  const bytes=new TextEncoder().encode(JSON.stringify([symbol,'sip','raw',bars]))
++  const priceId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
++  if(args.priceId!==undefined&&args.priceId!==priceId)throw Error('price_snapshot_changed')
++  return {symbol,priceId,source:'Alpaca SIP',basis:'raw',currency:'USD',timeframe:'1Day',
++    offset,total:500,nextOffset:offset===400?null:offset+100,bars:bars.slice(offset,offset+100),
++    priceFinal:false,trading_approved:false}
++}
+diff --git a/lib/alpaca/mcp.mjs b/lib/alpaca/mcp.mjs
+index 53dc3ee..18b0253 100644
+--- a/lib/alpaca/mcp.mjs
++++ b/lib/alpaca/mcp.mjs
+@@ -1,4 +1,5 @@
+ import {audit as coverage32,reconcile} from '../tauric32/audit.mjs'
++import {storedBars,validStoredArgs,offsets} from './bars500.mjs'
+ import {windowBars} from './suite.mjs'
+ import {agentBundle} from './agents.mjs'
+ const tauric32='audit_tauric_2432'
+@@ -23,6 +24,7 @@ const check = 'check_dev_alpaca_50'
+ const performance20='get_v2320_performance'
+ const statusTool = 'get_v2312_progress'
+ const collectTool = 'collect_v2312_session'
++const storedTool='get_stored_alpaca_bars'
+ const inputsTool = 'get_v2312_agent_inputs'
+ const roleTool = 'get_v2312_role_input'
+ const readOnly = { readOnlyHint:true, openWorldHint:false }
+@@ -60,6 +62,10 @@ const tools = [
+     inputSchema:schema,annotations:{readOnlyHint:true,openWorldHint:true}},
+   {name:tauric31,description:'Read Tauric entitlements and credit pools, NVDA quote and two Dec 2026 bars. Uses up to two data credits. No AI, orders or writes.',inputSchema:schema,annotations:{readOnlyHint:true,openWorldHint:true}},
+   {name:tauric32,description:'One private Tauric data coverage audit starting NVDA. At most 30 HTTP calls including controls, zero model requests. Immutable cache, no trading.',inputSchema:{...schema,properties:{reconcile:{type:'boolean',description:'One fixed SEC comparison using one extra data credit after the main run'}}},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:true}},
++  {name:storedTool,description:'Read 100 stored raw Alpaca SIP daily bars in chronological order. Use nextOffset and the first priceId for later pages. Restart on price_snapshot_changed. No provider requests, writes or orders.',
++    inputSchema:{...schema,properties:{symbol:ticker,offset:{type:'integer',enum:offsets},
++      priceId:{type:'string',pattern:priceId.pattern,description:'Required for every nonzero offset. Copy from the first page.'}},
++      required:['symbol']},annotations:readOnly},
+ ]
+ const headers = { 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff' }
+ const json = obj => Response.json(obj,{headers})
+@@ -82,6 +88,7 @@ function errorCode(code) {
+ }
+ function validArguments(name, args={}) {
+   if (!record(args)) return false
++  if(name===storedTool)return validStoredArgs(args)
+   if(name===daily17)return Object.keys(args).length===0||(Object.keys(args).length===4&&
+     ['key','role','worker','reportJson'].every(k=>typeof args[k]==='string')&&ROLES.includes(args.role))
+   if(name===tauric32&&args.reconcile===true&&Object.keys(args).length===1)return true
+@@ -174,6 +181,7 @@ export async function handleMcp(request,env) {
+         ['calendar_unavailable','storage_unavailable'].includes(data.status) ? data.status : null
+       return output(id,reason ? {...data,error:errorCode(reason)} : data)
+     }
++    if (params.name===storedTool) return output(id,await storedBars(env,params.arguments))
+     if (params.name===inputsTool) return output(id,await inputs(env,symbol))
+     if (params.name===roleTool) return output(id,await roleInput(env,symbol,role,prior,priceId))
+     const data = await panel(env,run)
+diff --git a/tests/bars500.test.mjs b/tests/bars500.test.mjs
+new file mode 100644
+index 0000000..cd195d6
+--- /dev/null
++++ b/tests/bars500.test.mjs
+@@ -0,0 +1,80 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {handleMcp} from '../lib/alpaca/mcp.mjs'
++import {inputs} from '../lib/alpaca/suite.mjs'
++import {SYMBOLS} from '../lib/alpaca/adapter.mjs'
++
++const name='get_stored_alpaca_bars',symbol='NVDA'
++const page=args=>({method:'tools/call',params:{name,arguments:args}})
++async function send(env,fields){
++  const request=new Request('https://example.invalid/mcp',{method:'POST',
++    headers:{'oai-authenticated-user-id':'test','content-type':'application/json'},
++    body:JSON.stringify({jsonrpc:'2.0',id:1,...fields})})
++  const reply=await handleMcp(request,env)
++  return reply.json()
++}
++async function read(env,args){
++  const {result}=await send(env,page(args))
++  assert.equal(result.isError,false)
++  return JSON.parse(result.content[0].text)
++}
++function fixture(t){
++  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-24T01:00:00Z')})
++  t.mock.method(globalThis,'fetch',assert.fail)
++  const rows=[]
++  for(let d=Date.parse('2026-12-23');rows.length<500;d-=86400000){
++    if([0,6].includes(new Date(d).getUTCDay()))continue
++    rows.unshift({day:new Date(d).toISOString().slice(0,10),open:50,high:54,low:48,close:50+rows.length%3,volume:1000})
++  }
++  const DB={
++    prepare(sql){
++      assert.match(sql,/^SELECT /)
++      return {bind:(...values)=>({sql,values})}
++    },
++    async batch([history,samples]){
++      assert.deepEqual(history.values,[symbol])
++      assert.match(samples.sql,/FROM ta_samples/)
++      return [{success:true,results:[{symbol,bars:JSON.stringify(rows)}]},{success:true,results:[]}]
++    }
++  }
++  return {env:{DB},rows}
++}
++test('stored bar discovery and strict validation before any access',async()=>{
++  const env={get DB(){assert.fail()}}
++  const {result}=await send(env,{method:'tools/list'})
++  const tool=result.tools.find(x=>x.name===name)
++  assert.deepEqual(tool.annotations,{readOnlyHint:true,openWorldHint:false})
++  assert.deepEqual(tool.inputSchema.properties.offset.enum,[0,100,200,300,400])
++  assert.deepEqual(tool.inputSchema.properties.symbol.enum,SYMBOLS)
++  for(const args of [{},{symbol:'SPY'},{symbol,offset:100},{symbol,priceId:'bad'},
++    {symbol,offset:null},{symbol,offset:1},{symbol,offset:'100'},{symbol,offset:500,priceId:'a'.repeat(64)},{symbol,extra:true}]){
++    assert.equal((await send(env,page(args))).error.code,-32602)
++  }
++})
++test('five read-only pages reproduce suite snapshot and its priceId',async t=>{
++  const {env,rows}=fixture(t)
++  const {price:{priceId}}=await inputs(env,symbol)
++  const all=[]
++  for(let offset=0;offset<500;offset+=100){
++    const x=await read(env,offset?{symbol,offset,priceId}:{symbol})
++    assert.deepEqual(x,{symbol,priceId,source:'Alpaca SIP',basis:'raw',currency:'USD',timeframe:'1Day',
++      offset,total:500,nextOffset:offset===400?null:offset+100,bars:rows.slice(offset,offset+100),
++      priceFinal:false,trading_approved:false})
++    all.push(...x.bars)
++  }
++  assert.deepEqual(all,rows)
++  assert.equal(globalThis.fetch.mock.callCount(),0)
++})
++test('reject correction anywhere in the snapshot and incomplete history',async t=>{
++  const {env,rows}=fixture(t)
++  const {priceId}=await read(env,{symbol})
++  rows[499].volume++
++  for(const offset of [0,100]){
++    const {result}=await send(env,page({symbol,priceId,offset}))
++    assert.equal(result.isError,true)
++    assert.deepEqual(JSON.parse(result.content[0].text),{error:'price_snapshot_changed'})
++  }
++  rows.shift()
++  const {result}=await send(env,page({symbol}))
++  assert.deepEqual(JSON.parse(result.content[0].text),{error:'price_review_required'})
++})
+diff --git a/tests/mcp.test.mjs b/tests/mcp.test.mjs
+index 5a3409d..3edd9bb 100644
+--- a/tests/mcp.test.mjs
++++ b/tests/mcp.test.mjs
+@@ -43,15 +43,15 @@ function dbEnv(t) {
+   }}}
+ }
+ 
+-test('stateless discovery of the two original tools and twelve restricted research tools',async()=>{
++test('stateless discovery of the two original tools and thirteen restricted research tools',async()=>{
+   assert.deepEqual((await send(null,{method:'server/discover'},false)).result,
+     {supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
+   const tabs=(await send(null,{method:'tools/list'},false)).result.tools
+-  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432'])
++  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars'])
+   for(const tab of tabs.slice(0,4))assert.deepEqual(tab.inputSchema,{type:'object',properties:{},additionalProperties:false})
+   assert.equal(tabs[0].annotations.readOnlyHint,true)
+   assert.equal(tabs[1].annotations.readOnlyHint,false)
+-  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true,false])
++  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true,false,true])
+   assert.deepEqual(tabs[4].inputSchema.properties.symbol.enum,SYMBOLS)
+   assert.deepEqual(tabs[5].inputSchema.required,['symbol','role','priceId'])
+   assert.equal(tabs[5].inputSchema.properties.role.enum.length,12)
+@@ -59,7 +59,7 @@ test('stateless discovery of the two original tools and twelve restricted resear
+ test('unauthenticated calls have no output or database access',async()=>{
+   let accesses=0
+   const denied={get DB(){accesses++}}
+-  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432'])assert.equal(await send(denied,call(name),false),null)
++  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars'])assert.equal(await send(denied,call(name),false),null)
+   assert.equal(accesses,0)
+ })
+ test('unknown operations and all attempted arguments have no effects',async()=>{
