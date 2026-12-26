@@ -1,6 +1,7 @@
 import {documentHTML, displayable, escape} from './render.mjs'
 
 const styles = `
+.stock section ul:not(.facts){padding-inline:1.4rem;list-style-position:inside}
 main:has(.stock:target) #overview{display:none}
 #overview h1{margin:24px 0 8px}
 #overview p{color:var(--light);margin-bottom:24px}

@@ -96,3 +96,16 @@ Collection runs in the host before packaging. Worker input is fixed for
 that batch. No unattended recurring ingestion, trading, external model,
 production release or automatic schedule changes. To roll back the lab,
 restore its previous private version, retaining the separate R2 records.
+
+### Acceptance outcome
+
+The one-time cloud job completed on 2026-12-26 from 09:06:55 to 09:09:31
+UTC. All five were initially empty. Final revisions were 5, 6, 4, 4 and 5
+in dashboard order. There were 14 numeric results, five specialist handoffs
+and five terminal summaries. All five persisted reports passed audit.mjs.
+The scheduled ChatGPT host provided both routing and specialist text, with
+no manual decisions during the run. This does not imply separate inference
+providers or independent specialist models. The price date was 2026-12-24.
+The private dashboard was checked in managed preview with the returned
+reports at widths 360 and 1280. A two-pixel list overflow was corrected.
+The full local suite passed 51 tests, plus the assembled Worker probe.
