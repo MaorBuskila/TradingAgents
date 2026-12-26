@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>TradingAgents · Browser QA</title>
+<style>body{background:#081522;color:#effaff;font:16px system-ui}button{padding:12px;margin:6px}iframe{display:block;border:0}output{display:block;color:#7cead7;white-space:pre-wrap}</style>
+<h1>TradingAgents · Browser QA</h1><output>Running</output><nav></nav>
+<script type="module">
+const names=/*DATES*/[], output=document.querySelector('output')
+const ensure=(ok,label)=>{if(!ok)throw Error(label)}
+function mount(name,width){
+ const frame=document.createElement('iframe')
+ frame.width=width
+ frame.height=width===1280?860:800
+ frame.title='Brief '+width
+ const ready=new Promise(resolve=>frame.onload=()=>resolve(frame))
+ frame.src=name
+ document.body.append(frame)
+ return ready
+}
+async function test(name,width){
+ const frame=await mount(name,width)
+ const doc=frame.contentDocument, win=frame.contentWindow
+ const checkSize=()=>ensure(win.innerWidth===width && doc.documentElement.scrollWidth<=width,'overflow '+width)
+ const cards=doc.querySelectorAll('nav a')
+ ensure(cards.length===5&&doc.title.includes(name.slice(0,10)),'wrong date or coverage')
+ checkSize()
+ for(const card of cards){
+   card.click()
+   const target=doc.querySelector('article:target')
+   ensure(target && '#'+target.id===card.hash && target.id==='stock-'+card.querySelector('bdi').textContent,'report target')
+   ensure(target.querySelector('h2 small').textContent.includes(name.slice(0,10)),'stale report')
+   ensure(target.querySelector('ul a[href^="https://www.sec.gov/Archives/"]'),'SEC link')
+   const lines=target.querySelectorAll('svg polyline')
+   ensure(lines.length===5 && ['#ffffff','#45d477','#ffa63e','#ff5252'].every((c,i)=>lines[i+1].getAttribute('stroke')===c&&lines[i+1].points.length===90),'chart')
+   target.querySelector('summary').click()
+   ensure(target.querySelector('details[open] li').getBoundingClientRect().height>0,'trace')
+   checkSize()
+   target.querySelector('a[href="#morning"]').click()
+   ensure(doc.querySelector('main:target')&&doc.querySelector('h1').getBoundingClientRect().top<win.innerHeight,'return')
+ }
+ frame.remove()
+}
+try {
+ let count=0
+ const widths=[360,390,1280]
+ for(const name of names)for(const width of widths){
+  await test(name,width)
+  output.textContent=++count+' views · '+count*5+' round trips'
+ }
+ output.textContent+=' · PASS · '+widths.join(' / ')
+ for(const width of widths){
+  const btn=document.createElement('button')
+  btn.textContent=String(width)
+  btn.onclick=()=>{document.querySelector('iframe')?.remove();mount(names.at(-1),width)}
+  document.querySelector('nav').append(btn)
+ }
+ document.querySelector('button').click()
+} catch(e){output.textContent='FAIL '+e.message}
+</script>
