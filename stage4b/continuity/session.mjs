@@ -60,7 +60,9 @@ export async function session({dir,rows,source,choose}){
     // independent lock on process death, so checkpoints survive host restarts.
     const lock=new DatabaseSync(join(dir,'guard.sqlite'))
     try{
-      lock.exec('BEGIN IMMEDIATE')
+      // Separate processes can resume the same close. The guard has its own
+      // connection, so the ledger's busy timeout does not apply here.
+      lock.exec('PRAGMA busy_timeout=30000; BEGIN IMMEDIATE')
       const frozen=db.prepare('SELECT identity FROM snapshots WHERE day=?').get(day)
       if(frozen)assert.equal(frozen.identity,identity,'changed source snapshot')
       else{
