@@ -19,3 +19,6 @@ done
 node stage4b/continuity/audit.mjs "$panel" "$dest/run"
 node stage5/index.mjs "$panel" "$dest/run" "$dest/out" "$@"
 python3 stage5/browser.py "$dest/out" --static
+if test -n "${SITE_ROOT:-}" || test -n "${WATCH_SETTINGS:-}"; then
+  node stage4c/check.mjs "${SITE_ROOT:?v21 source required}" "${WATCH_SETTINGS:?private settings required}" "$panel" "$dest/run"
+fi
