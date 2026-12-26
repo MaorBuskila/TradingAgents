@@ -12,8 +12,8 @@
 | מזהה | מצב ובעלות | פעולה ותנאי סיום |
 |---|---|---|
 | S1-CHECK | DONE · audit-64b822 | 2026-12-26T00:01 UTC · [lab/stage1-nvda · stage1/](https://github.com/MaorBuskila/TradingAgents/tree/8cfcd7a582b12baf037258741b66c88af109b397/stage1) ללא שינוי מאז 8cfcd7a5. סקירה, test-gate ‏3/3 ו־3 בדיקות דמה ל־confirm, ללא ריצה חיה. S1-04 · data/collect.mjs מרענן מחירים ו־10-Q, אך engine/confirm.mjs דורש חלון תואם, מאפס priceFinal ומקובע עם data/fallback.mjs לדוח 2026-10-25. להוכיח גלגול יום ודוח חדש עם אימות. S1-07 · לפי README ו־engine/session.mjs נדרש מארח לצעדים ומזהה חדש לאיסוף שנקטע. להוכיח סיום ללא המשך שיחה, רענון עקבי והתאוששות ללא כפילות. |
-| S1-04 | IN PROGRESS · ניהול מרכזי / נתונים | צוות 64b822 סיים סיוע · 2026-12-26T00:15 UTC · lab/stage1-nvda 8cfcd7a5 → [e6039dfb](https://github.com/MaorBuskila/TradingAgents/commit/e6039dfbf2c01df22d023d5abdcdb5576fef1ca7) · stage1/data + engine/confirm,retrieve · גלגול 50 סגירות בחפיפה, שימור אימות קיים, התאמת 10-Q לפי תקופה ומספר הגשה. נבדק מקומית. במעבדה הקיימת 429/520/403, נתונים היסטוריים. נדרש אימות חי של חלון ודיווח חדשים בגרסה זו. |
-| S1-07 | IN PROGRESS · ניהול מרכזי / קבלה | צוות 64b822 סיים סיוע · 2026-12-26T00:15 UTC · lab/stage1-nvda 8cfcd7a5 → [e6039dfb](https://github.com/MaorBuskila/TradingAgents/commit/e6039dfbf2c01df22d023d5abdcdb5576fef1ca7) · stage1/engine/session + host · התאוששות באותו מזהה אחרי 60 שניות. 29/29 מקומית כולל MCP עם קלט מדומה, אובדן תשובה ורענון. בגרסה הפרוסה הקודמת 3 צעדים עם מארח, 2 ראיות, חזרה ללא כפילות ו־0 קרדיטים. נדרשת קבלה על הגרסה החדשה אחרי S1-04, ללא המשך שיחה ובדפדפן אמיתי. ללא פריסה. |
+| S1-04 | IN PROGRESS · ניהול מרכזי / נתונים | צוות 64b822 · 2026-12-26T00:20 UTC · lab/stage1-nvda @ e6039dfb · stage1/data · מקורות ציבוריים וגיבוי · המשך בדיקות e6039dfb |
+| S1-07 | IN PROGRESS · ניהול מרכזי / קבלה | צוות 64b822 · 2026-12-26T00:20 UTC · lab/stage1-nvda @ e6039dfb · stage1/engine, host, ui · אוטונומיה וקבלה במעבדה פרטית בלבד, ללא שינוי תזמון |
 
 S1-05 ו־S1-06 עברו בהיקף המעבדה עם מארח פעיל ובדיקות אינטגרציה. הרצה עצמאית ברקע ושילוב ספק חי טרם הוכחו.
 בעלות שלב 1 נשמרת ב־`lab/stage1-nvda` גם עבור stage1/host ו־stage1/integration. אין אישור קידום.
