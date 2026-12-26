@@ -48,7 +48,7 @@ export function ledger(path,issuers=labIssuers) {
     CREATE TABLE IF NOT EXISTS jobs(session TEXT, slot INTEGER CHECK(slot BETWEEN 1 AND 5),
       symbol TEXT, state TEXT, result TEXT, PRIMARY KEY(session,symbol), UNIQUE(session,slot));`)
   const list=db.prepare('SELECT * FROM jobs WHERE session=? ORDER BY slot')
-  function reserve(day,runDay,ranked,holdings,completed,hash){
+  function reserve(day,runDay,ranked,holdings,completed,hash,history){
     db.exec('BEGIN IMMEDIATE')
     try {
       const prev=db.prepare('SELECT * FROM batches WHERE session=?').get(day)
@@ -56,6 +56,12 @@ export function ledger(path,issuers=labIssuers) {
       else {
         db.prepare('INSERT INTO batches VALUES(?,?,?)').run(day,runDay,hash)
         const last=new Map(db.prepare("SELECT symbol,max(session) AS d FROM jobs WHERE state='done' GROUP BY symbol").all().map(x=>[x.symbol,x.d]))
+        // Prior completed research affects rotation only, never the number of free slots.
+        for(const record of history){
+          assert(ranked.some(r=>r.symbol===record.symbol) && /^\d{4}-\d\d-\d\d$/.test(record.day) &&
+            record.day<=day && new Date(record.day).toISOString().slice(0,10)===record.day,'invalid history')
+          if((last.get(record.symbol)||'')<record.day)last.set(record.symbol,record.day)
+        }
         select(ranked,holdings,completed,last).forEach((symbol,i)=>
           db.prepare("INSERT INTO jobs VALUES(?,?,?,'ready',NULL)").run(day,i+1,symbol))
       }
@@ -66,13 +72,13 @@ export function ledger(path,issuers=labIssuers) {
     } catch(e){db.exec('ROLLBACK');throw e}
   }
   // A lost response remains claimed. Reconcile from the lab, never retry a model blindly.
-  async function run({rows,holdings=[],saved=[],research,now=dayNY()}){
+  async function run({rows,holdings=[],history=[],saved=[],research,now=dayNY()}){
     const ranked=rank(rows), day=ranked[0].day
     assert(day<=now && /^\d{4}-\d\d-\d\d$/.test(now),'future session')
     const bars=s=>rows.find(x=>x.symbol===s)?.bars
     const known=saved.map(r=>validate(r,r.symbol,day,bars(r.symbol),issuers))
     const hash=digest(ranked.map(r=>[r.symbol,bars(r.symbol),r.score,r.reasons]))
-    const jobs=reserve(day,now,ranked,holdings,known.map(r=>r.symbol),hash)
+    const jobs=reserve(day,now,ranked,holdings,known.map(r=>r.symbol),hash,history)
     const claim=db.prepare("UPDATE jobs SET state='claimed' WHERE session=? AND symbol=? AND state='ready' AND EXISTS (SELECT 1 FROM batches WHERE session=? AND run_day=?)")
     const finish=db.prepare("UPDATE jobs SET state='done', result=? WHERE session=? AND symbol=? AND state!='done'")
     for(const {symbol,state} of jobs){
@@ -80,6 +86,7 @@ export function ledger(path,issuers=labIssuers) {
       let item=known.find(r=>r.symbol===symbol)
       if(!item && research && Object.hasOwn(issuers,symbol) && claim.run(day,symbol,day,now).changes){
         const raw=await research({symbol,day,bars:bars(symbol),budget:{ai_credits:0,data_credits:0}})
+        if(raw===null) continue // Checkpoint held by the host until reconciliation.
         item=validate(raw,symbol,day,bars(symbol),issuers)
       }
       if(item) finish.run(JSON.stringify(item.report),day,symbol)

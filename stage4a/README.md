@@ -14,8 +14,18 @@ One persistent ledger per Dev environment. Pass only trusted snapshots, server c
 
 For a private copy of Study, apply bindStudy in memory, place DailyReview.tsx beside it and pass the validated day and reports as the daily prop. Keep the existing private access boundary. No reports are loaded from public assets. The exported HTML is an independent private inspection view.
 
-## Acceptance evidence
+## Initial replay evidence
 - Stored Dev raw data through 2026-12-24, 50 x 300 bars. Technical ranking matched all five already completed LAB-245 reports. No personal portfolio input. The 2+2+1 split was tested with fixture holdings.
 - Five actual engine replays over 32 turns, with 14 market recalculations, 8 archived SEC scalar values, 5 recorded specialist responses and 5 conclusions. No fresh model decision, news collection or independent filing refresh. No credits. Replaying tool dispatch does not prove autonomous operation.
 - Two concurrent connections, restart, interruption, recovery, changed snapshot, excess slots, second session and 40 invalid reports tested. DOM simulation exercised 50 selections. React SSR tested 50 matching dates and 50 mismatches, plus 50 Study charts with injected loaded state and unrelated panels stubbed.
-- Real browser test pending. Chromium absent, local display unavailable and remote browser could not reach loopback. No full Worker build or p027 promotion suite. Shared integration branch and upstream pin unchanged. Further work requires validating an isolated browser build and fresh host selection with verified issuer data before recurring operation.
+- This first replay did not include real browser testing. See the subsequent acceptance below.
+
+## Fresh host acceptance • 2026-12-26
+
+    LAB245_BASE=BASE node stage4a/batch.mjs PANEL PRIVATE_WORK
+
+Use one private workspace per acceptance environment and retain host.sqlite across invocations. Do not mix replay fixtures into the live ledger. Run one host writer per workspace. The supplied private config.json has holdings (symbols), history (prior symbol/day pairs), and jobs keyed by the exact frozen selection. Each job contains a question, fact (trusted numeric cik, SEC url, filed, period, value and priorYearValue in millions USD), and an append-only decisions array. The host selects tools, reviews evidence, appends decisions with citations and runs the same command to resume. A null response holds the claimed slot. Only validated reports enter the final private review.html. Checkpoints and portfolio data must stay private. Reconcile a missing checkpoint before resuming. The worker checksum pins the original host, adapting only the input validation gate to Dev. No external model service.
+
+A one-time active ChatGPT host selected tools and supplied fresh specialist interpretations and conclusions. The saved portfolio snapshot was used for membership only. Two portfolio names, two ranked non-holdings and one least recently covered name selected from 50. The latest stored raw session was Dec 24. Checked five SEC filing sources with year-over-year comparisons. Five new jobs, 26 calculations, five delegations, five finishes, 36 engine turns in total. No extra jobs after reopening. Zero provider credits.
+
+Chrome tested the private Dev review, all five issuer links and evidence counts, filtering, technical-only navigation, refresh and a decision trace. Rendered the five symbol headings and source links at 360 and 1280 CSS pixels. Study was verified separately via server rendering with injected data for all 50. This acceptance does not certify unattended scheduling, live broker synchronization, the complete deployed Worker, or production promotion. No site, provider collection or automation changes.
