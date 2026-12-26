@@ -35,3 +35,40 @@ investment thesis, semantic verification, provider calls, recurring cloud
 trigger, site changes or production deployment. Next integrate the model
 host with a validated Dev source adapter and issuer-specific SEC data,
 then verify the private worker, real browser and scheduled recovery.
+
+## Private Worker acceptance, 26 Dec 2026
+
+The preceding limitations describe the local baseline. This separate build adds
+a private MCP path on the existing LAB-245 bridge. It preserves Stage 2 and
+reuses its host loop, tool catalog, citation checks and v24 checkpoints. Only
+the price and filing gate is adapted to the Dev source contract. Inspect the
+bundled bridge bindings before rebuilding against a different Worker version.
+
+    node --experimental-transform-types stage3/build-lab.mjs BASE.mjs PANEL FACTS.json LINKS.json OUT.mjs UNIQUE-RUN
+    node stage3/probe.mjs OUT.mjs
+    node --experimental-transform-types stage3/audit-lab.mjs PANEL PRIVATE-DIR
+
+Keep all arguments and outputs private. BASE is the unmodified Stage 2 Worker.
+FACTS is the selected issuer array with symbol, period, secUrl, newsUrl,
+unit (USD millions), revenue, prior, insight and risk. LINKS is the full
+panel of symbol, period, title, secUrl and newsUrl. PRIVATE-DIR contains
+facts.json and report-SYMBOL.json retrieved by MCP. Never reuse a run key
+with changed inputs. The probe uses in-memory storage. The audit independently
+recomputes each numeric step, checks citations and compares delegated notes
+against the supplied research. Human or model review of meaning remains needed.
+
+At /stage3, 50 issuers have source links and metrics. The five highest ranked
+have research and one current custom request slot per issuer. Older custom
+requests are stored by digest but the page only shows the latest and the
+original. MCP uses the Stage 2 decision schema with stage3:true instead of
+stage2:true. Read status, read a symbol, then advance with revision-checked
+decisions. Use custom:true for an existing browser request. No background
+model runs inside the Worker. The ChatGPT host chooses tools and supplies
+specialist interpretations. Site storage uses conditional writes.
+
+Live private acceptance returned five persisted reports with 22 calculations,
+five specialist notes and five conclusions. The browser displayed all five.
+Sources are a dated host snapshot, not an automatic news/filing refresh.
+Two news items (UNH, CVX) relied on search excerpts. UNH and CAT link to
+SEC filing indexes. MA and V use SEC earnings exhibits. No recurring job,
+provider billing, production changes, execution or automated signals.

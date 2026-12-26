@@ -63,6 +63,18 @@ function show(){
   val.style.color=color
  }
  $('why').textContent=stock.reasons.join(' · ')
+ if(data.coverage){
+  const item=data.coverage.find(x=>x.symbol===sym)
+  form.hidden=!data.history[sym]
+  add($('facts'),'p',item.title+' · '+item.period)
+  for(const [label,url] of [['דיווח SEC',item.secUrl],['הודעת חברה',item.newsUrl]]){
+   const a=add($('facts'),'a',label)
+   a.href=url
+   a.style.cssText='color:#74e4cd;margin-inline-end:14px'
+   a.target='_blank'
+   a.rel='noopener noreferrer'
+  }
+ }
  const reports=data.history[sym]||[]
  if(!reports.length)add($('history'),'p','אין עדיין דוחות למניה זו','muted')
  for(const r of reports){
@@ -72,6 +84,9 @@ function show(){
   add(a,'p',r.summary).dir='auto'
   if(Number.isFinite(r.previousClose))add(a,'p','סגירה קודמת '+num(r.previousClose,' USD'),'muted')
   add(a,'small',r.source).dir='auto'
+  if(r.links)for(const e of r.evidence){
+    add(a,'p','['+e.id+'] '+e.label+' · '+(typeof e.value==='number'?num(e.value)+' '+e.unit:e.value)).dir='auto'
+  }
  }
 }
 async function refresh(){
