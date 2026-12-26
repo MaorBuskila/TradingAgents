@@ -1,10 +1,11 @@
 import legacy from '../../cloud245/worker.mjs'
 import {page} from '../ui/page.mjs'
 import {read,start,step,compact} from './session.mjs'
+import {fromStored500} from '../data/stored500.mjs'
 import {metrics} from './metrics.mjs'
 async function launch(db,p){
  const auto=p.op==='metrics'
- if(typeof p.run!=='string'||p.run.startsWith('metrics-')!==auto)throw Error('run mode mismatch')
+ if(typeof p.run!=='string'||p.run.startsWith('bars-')||p.run.startsWith('metrics-')!==auto)throw Error('run mode mismatch')
  const s=await start(db,{run:p.run,symbol:p.symbol,question:p.question,web:p.web,...(auto?{mode:'metrics'}:{})})
  if(auto&&s.mode!=='metrics')throw Error('existing run mode mismatch')
  return auto&&s.status==='open'?metrics(db,p.run):s
@@ -13,6 +14,14 @@ const headers={'cache-control':'no-store'}
 const json=(x,status=200)=>Response.json(x,{status,headers})
 async function host(db,a,p){
  if(a.action==='step'){
+  if(p.op==='start500'){
+   if(typeof p.run!=='string'||!p.run.startsWith('bars-')||p.symbol!=='NVDA'||p.web!==undefined||
+      a.choice_json.length>120000)throw Error('invalid stored window request')
+   // Validate before touching R2. Never fall back to the archive or fetch provider data.
+   const input=await fromStored500(p.pages)
+   return compact(await start(db,{run:p.run,symbol:p.symbol,question:p.question,
+     mode:'stored500',storedPriceId:input.priceId},async()=>input))
+  }
   if(p.op==='start'||p.op==='metrics')return compact(await launch(db,p))
   if(p.run?.startsWith('metrics-'))throw Error('reserved run')
   if(p.op==='step')return compact(await step(db,p))
@@ -32,7 +41,7 @@ export default {async fetch(req,env){
   const reply=result=>json({jsonrpc:'2.0',id,result})
   if(method==='tools/list'){
    const r=await (await legacy.fetch(req,env)).json()
-   r.result.tools[0].description='NVDA. In choice_json use {stage1:true,op,run}. Read action for read, trace, audit. Step action for metrics (fixed statistical report, no LLM, metrics- run prefix, symbol and question), start (+symbol,question) or step (+revision,actor,reason,choice). Choices returns_risk with window, calc with args and sources, delegate with agent task sources, assigned agent submit with text citing own calculation, final text with [eN]. Unmarked calls use legacy archive.'
+   r.result.tools[0].description='NVDA. In choice_json use {stage1:true,op,run}. Read action for read, trace, audit. Step action for start500 (bars- run prefix, symbol NVDA, question, pages array of five consecutive get_stored_alpaca_bars results), metrics (fixed statistical report, no LLM, metrics- run prefix, symbol and question), start (+symbol,question) or step (+revision,actor,reason,choice). Choices returns_risk with window, calc with args and sources, delegate with agent task sources, assigned agent submit with text citing own calculation, final text with [eN]. Unmarked calls use legacy archive.'
    return json(r)
   }
   if(method==='tools/call'&&params?.name==='nvda245_research'){

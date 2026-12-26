@@ -29,6 +29,7 @@ export async function start(db,p,collector=collect){
  const t=Date.now()
  if(old){
    ensure(previous?.run===run&&previous.question===question&&previous.symbol===symbol,'different input')
+   if(p.mode==='stored500')ensure(previous.mode===p.mode&&previous.storedPriceId===p.storedPriceId,'different stored snapshot')
    if(previous.status!=='collecting')return visible(previous)
    const since=Date.parse(previous.collectionStartedAt??previous.created)
    ensure(Number.isFinite(since)&&previous.revision===0&&!previous.input&&!previous.input_id,'invalid collection')
@@ -37,7 +38,8 @@ export async function start(db,p,collector=collect){
  }
  // Renew only an expired initial reservation. Changing the timestamp changes
  // the object ETag so a late collector cannot publish or block the new run.
- const initial={run,symbol,question,...(p.mode==='metrics'?{mode:p.mode}:{}),revision:0,status:'collecting',created:previous?.created??now(),history:[],attempts:0,
+ const initial={run,symbol,question,...(p.mode==='metrics'?{mode:p.mode}:{}),
+  ...(p.mode==='stored500'?{mode:p.mode,storedPriceId:p.storedPriceId}:{}),revision:0,status:'collecting',created:previous?.created??now(),history:[],attempts:0,
   collectionStartedAt:new Date(t).toISOString(),requiresWeb:!!p.web,
   receipts:[],budget:{max_attempts:limit,provider_credits:0,ai_credits:0},elapsed_ms:0}
  const lock=await db.put(path,json(initial),lockOpts(old))

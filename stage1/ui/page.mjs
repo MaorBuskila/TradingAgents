@@ -107,7 +107,7 @@ function render(s){
  }
  if(!ids.size)set('evidence','עדיין לא נרשמו ראיות');
  if(dec.summary)cite(dec.summary,ids);else set('report',s.status==='blocked'?'המחקר נעצר. יש לבדוק את מגבלות הנתונים.':'להמשך המחקר יש לבקש מ־ChatGPT להפעיל את כלי ה־MCP של המעבדה עם מזהה ההרצה '+s.run+'.');
- for(const [key,v] of Object.entries(sources)){if(!v)continue;const d=add($('sources'),'details');add(d,'summary',[v.title||key,v.date||v.asOf,v.origin==='archive'?'ארכיון':v.via?'נבדק במארח':'רוענן במעבדה'].filter(Boolean).join(' · '));if(v.note)add(d,'p',v.note);safe(d,'פתיחת המקור',v.url)}
+ for(const [key,v] of Object.entries(sources)){if(!v)continue;const d=add($('sources'),'details');add(d,'summary',[v.title||key,v.date||v.asOf,v.origin==='archive'?'ארכיון':v.origin==='stored'?'נתונים שמורים':v.via?'נבדק במארח':'רוענן במעבדה'].filter(Boolean).join(' · '));if(v.note)add(d,'p',v.note);safe(d,'פתיחת המקור',v.url)}
  if(!$('sources').children.length)set('sources','טרם התקבלו מקורות');
  const limits=[...new Set([...(i.limitations||[]),...(dec.limitations||[])])];
  for(const l of limits.length?limits:['לא דווחו מגבלות'])add($('limits'),'li',l).dir='auto';

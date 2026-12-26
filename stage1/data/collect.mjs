@@ -12,6 +12,14 @@ const day=t=>new Date(t).toISOString().slice(0,10)
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const session=d=>![0,6].includes(new Date(d).getUTCDay())&&!closed.has(d)
 const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&day(d)===d
+// Historical windows extend before the supported live cutoff dates.
+export function previousSession(d){
+ check(validDay(d)&&d<='2027-12-31','invalid session cutoff')
+ let t=Date.parse(d)-DAY
+ while(!session(day(t)))t-=DAY
+ check(day(t)>='2024-01-01','outside history calendar')
+ return day(t)
+}
 // Conservative EOD embargo until 23:00 UTC, including on abbreviated sessions.
 export function lastSession(now){
  let t=now-23*3600000
