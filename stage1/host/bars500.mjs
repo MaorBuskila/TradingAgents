@@ -40,7 +40,8 @@ export async function readPages500(getBars,signal){
 }
 
 export async function research500({run,question,getBars,call,secProof,refreshSec=false,...callbacks}){
-  check(typeof run==='string'&&/^bars-[a-z0-9-]{1,27}$/.test(run)&&typeof question==='string'&&
+  const queued=typeof run==='string'&&/^job-[a-z0-9-]{1,28}$/.test(run)
+  check(typeof run==='string'&&(queued||/^bars-[a-z0-9-]{1,27}$/.test(run))&&typeof question==='string'&&
     question.trim()&&question.length<=800,'invalid bars request')
   let priceId
   function verify(s){
@@ -57,13 +58,16 @@ export async function research500({run,question,getBars,call,secProof,refreshSec
   }
   const first=await invoke('read')
   const absent=first?.isError&&first.content?.[0]?.text==='run not found'
-  let state=absent?null:verify(decode(first))
+  const initial=absent?null:decode(first)
+  if(queued)check(initial?.run===run&&initial.symbol==='NVDA'&&initial.question===question,'unknown queue request')
+  const waiting=queued&&initial.status==='queued'
+  let state=absent||waiting?null:verify(initial)
   const expired=state?.status==='collecting'&&Date.now()-Date.parse(state.collectionStartedAt??state.created)>=60000
-  if(absent||expired){
+  if(absent||waiting||expired){
     const pages=await readPages500(getBars,callbacks.signal)
     priceId=pages[0].priceId
     let reply
-    try{reply=await invoke('start500',{question,symbol:'NVDA',pages,secProof,refreshSec})}
+    try{reply=await invoke(queued?'begin':'start500',{question,symbol:'NVDA',pages,secProof,refreshSec})}
     catch{reply=await invoke('read')}
     state=verify(decode(reply))
   }

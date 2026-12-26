@@ -8,9 +8,9 @@ const bars=Array.from({length:500},(_,j)=>({day:new Date(Date.UTC(2024,0,j+1)).t
   open:101,high:103,low:100,close:102,volume:15000}))
 const priceId=createHash('sha256').update(JSON.stringify(['NVDA','sip','raw',bars])).digest('hex')
 const result=value=>({content:[{type:'text',text:JSON.stringify(value)}]})
-function fixture(edit=()=>{}){
+function fixture(edit=()=>{},run='bars-test'){
   const calls=[]
-  let state
+  let state=run.startsWith('job-')?{run,symbol:'NVDA',question,status:'queued'}:null
   async function getBars(args){
     const {offset}=args
     calls.push(offset)
@@ -24,7 +24,7 @@ function fixture(edit=()=>{}){
   async function call({choice_json}){
     const p=JSON.parse(choice_json)
     calls.push(p.op)
-    if(p.op==='start500'){
+    if(p.op==='start500'||p.op==='begin'){
       assert.equal(p.pages.length,5)
       assert.deepEqual(p.pages.flatMap(x=>x.bars),bars)
       assert.ok(!choice_json.includes('omitted'))
@@ -70,4 +70,11 @@ test('read after a lost start response and reject changed input',async()=>{
     const r=await g.call(args)
     return r.isError?r:result({...JSON.parse(r.content[0].text),input:{priceId:'0'.repeat(64),symbol:'NVDA',window:500}})
   }}),/unexpected bars input/)
+})
+test('queued host begins once and resumes the same job',async()=>{
+ const f=fixture(undefined,'job-test')
+ await assert.rejects(research500({...f,question:'other'}),/unknown queue/)
+ assert.equal((await research500(f)).steps,1)
+ assert.deepEqual(f.calls,['read','read',0,100,200,300,400,'begin','read','step'])
+ assert.equal((await research500({...f,getBars:assert.fail,limit:0})).state.revision,1)
 })
