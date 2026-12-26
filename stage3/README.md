@@ -10,7 +10,7 @@ price source and matched filings. Never relabel Dev data to satisfy that gate.
     node --experimental-transform-types stage3/dev.mjs /private/panel /private/dev.sqlite
 
 Use a private directory containing SYMBOL.json for each ticker in dev.mjs.
-Read stored Dev bars at offset 0 to pin priceId. Request 200, 300, 400
+Use collect(symbol, read) from collect.mjs with a decoded Dev reader. Read stored Dev bars at offset 0 to pin priceId. Request 200, 300, 400
 against that ID, check each symbol, offset and length, then concatenate
 those three pages in order into bars and retain source, basis, currency,
 timeframe, symbol and priceId. No new collection. Keep the database,
@@ -24,7 +24,7 @@ splits may affect results. These are not point-in-time archived snapshots.
 50 requests per session plus 5 selected on Dec 24 yielded 105 technical
 reports with six arithmetic comparisons each. HTTP and simulated DOM tests
 cover selection, repeat submissions, history and restart. No browser layout
-or deployed Dev worker was tested. Seven unit tests passed.
+or deployed Dev worker was tested. Nine unit tests passed.
 
 Research priority uses transparent experimental weights in scan.mjs.
 The demo selects at most five scoring at least two, with no automatic
