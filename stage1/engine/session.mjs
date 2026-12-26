@@ -25,15 +25,22 @@ export async function start(db,p,collector=collect){
  const {run,symbol,question}=p, path=key(run)
  ensure(symbol==='NVDA'&&clean(question,800),'NVDA and a research question required')
  const old=await db.get(path)
- if(old){
-   const s=await old.json()
-   ensure(s.question===question&&s.symbol===symbol,'different input')
-   return visible(s)
- }
+ const previous=old?await old.json():null
  const t=Date.now()
- const initial={run,symbol,question,revision:0,status:'collecting',created:now(),history:[],attempts:0,
+ if(old){
+   ensure(previous?.run===run&&previous.question===question&&previous.symbol===symbol,'different input')
+   if(previous.status!=='collecting')return visible(previous)
+   const since=Date.parse(previous.collectionStartedAt??previous.created)
+   ensure(Number.isFinite(since)&&previous.revision===0&&!previous.input&&!previous.input_id,'invalid collection')
+   if(t-since<60000)return visible(previous)
+   ensure(!previous.requiresWeb||p.web,'host proof required')
+ }
+ // Renew only an expired initial reservation. Changing the timestamp changes
+ // the object ETag so a late collector cannot publish or block the new run.
+ const initial={run,symbol,question,revision:0,status:'collecting',created:previous?.created??now(),history:[],attempts:0,
+  collectionStartedAt:new Date(t).toISOString(),requiresWeb:!!p.web,
   receipts:[],budget:{max_attempts:limit,provider_credits:0,ai_credits:0},elapsed_ms:0}
- const lock=await db.put(path,json(initial),lockOpts(null))
+ const lock=await db.put(path,json(initial),lockOpts(old))
  ensure(lock,'already starting')
  try{
   const input=await collector()

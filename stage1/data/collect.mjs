@@ -1,5 +1,6 @@
 // Single NVDA lab. All GET destinations and symbols are fixed. No credential forwarding.
 import archive from '../../cloud245/private/input.json' with {type:'json'}
+import {companyFactsUrl,selectFiling} from './filing.mjs'
 import {documents,stockHistory,publicReport} from './fallback.mjs'
 const DAY=86400000
 const closed=new Set(('2024-01-01 2024-01-15 2024-02-19 2024-03-29 2024-05-27 2024-06-19 2024-07-04 2024-09-02 2024-11-28 2024-12-25 '+
@@ -21,7 +22,7 @@ const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-25
 const urls={
  prices:'https://query1.finance.yahoo.com/v8/finance/chart/NVDA?interval=1d&range=5y&includePrePost=false',
  confirmation:'https://api.nasdaq.com/api/quote/NVDA/historical?assetclass=stocks&limit=10',
- sec:'https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json',
+ sec:companyFactsUrl,
  dff:'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF'
 }
 export function verifiedHistory(y,n,end){
@@ -67,23 +68,6 @@ function indicators(a){
  const macd=diff.at(-1),macds=ema(diff,2/10).at(-1)
  return {rsi_14:up+down?100*up/(up+down):null,atr:wild(tr),macd,macds,macdh:macd-macds,
    ...Object.fromEntries([20,50,100,200].filter(n=>n<=c.length).map(n=>['close_'+n+'_sma',avg(c,n)]))}
-}
-function filing(data,asOf){
- check(Number(data?.cik)===1045810,'SEC issuer mismatch')
- const facts=data.facts['us-gaap']
- const rows=name=>(facts[name]?.units?.USD??[]).filter(r=>r.form==='10-Q'&&validDay(r.filed)&&r.filed<asOf.slice(0,10)&&validDay(r.start)&&validDay(r.end)&&r.end<=r.filed&&
-    /^0001045810-\d{2}-\d{6}$/.test(r.accn)&&Number.isSafeInteger(r.val)&&
-    Date.parse(r.end)-Date.parse(r.start)>=80*DAY&&Date.parse(r.end)-Date.parse(r.start)<101*DAY)
- const rev=rows('Revenues').concat(rows('RevenueFromContractWithCustomerExcludingAssessedTax')).sort((a,b)=>b.end.localeCompare(a.end)||b.filed.localeCompare(a.filed))
- const r=rev[0],same=x=>x.accn===r.accn&&x.start===r.start&&x.end===r.end
- check(r&&r.end>=archive.sources.sec.period&&r.val>0&&rev.filter(same).every(x=>x.val===r.val),'SEC revenue unavailable')
- const incomes=rows('NetIncomeLoss').filter(same)
- check(incomes.length===1,'SEC income period mismatch')
- const base=archive.sources.sec,sameReport=base.url.includes(r.accn.replaceAll('-',''))
- if(sameReport)check(base.usd_millions.revenue===r.val/1e6&&base.usd_millions.net_income===incomes[0].val/1e6,'SEC conflict')
- return {title:'SEC · NVDA 10-Q',url:urls.sec,date:r.filed,period:r.end,accession:r.accn,
-    usd_millions:{revenue:r.val/1e6,net_income:incomes[0].val/1e6},
-    note:'רווח נקי והכנסות לרבעון בדולרים במיליונים.'}
 }
 function policy(body,asOf){
  const lines=body.trim().split(/\r?\n/)
@@ -133,7 +117,7 @@ export async function collect({get=fetch,now=Date.now()}={}){
    out.limitations.push('Historical lab snapshot only. No current price or final-bar claim. Block trading signals.')
  }
  try{if(results.sec){
-   const sec=filing(results.sec,asOf)
+   const sec=selectFiling(results.sec,asOf,archive.sources.sec)
    if(archive.sources.sec.url.includes(sec.accession.replaceAll('-','')))out.sources.secArchive=out.sources.sec
    add('sec',sec)
  }}catch{errors.sec='unverified filing'}
