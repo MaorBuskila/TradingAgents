@@ -9,7 +9,7 @@ import {previousSession} from '../data/collect.mjs'
 test('Dev stored sessions → five MCP pages → lab → 499 returns and immutable report',async t=>{
  const {handleMcp}=await import(pathToFileURL(resolve(process.argv[2],'lib/alpaca/mcp.mjs')))
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-29T02:30:00Z')})
- t.mock.method(globalThis,'fetch',()=>assert.fail('unexpected provider request'))
+ const net=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:403}))
  const bar=(day,close)=>({day,open:100,high:110,low:95,close,volume:15000})
  const rows=[]
  for(let d='2026-12-23';rows.length<500;d=previousSession(d))rows.unshift(bar(d,100+rows.length%4))
@@ -44,6 +44,26 @@ test('Dev stored sessions → five MCP pages → lab → 499 returns and immutab
  const again=await research500({...opts,choose:assert.fail})
  assert.deepEqual(again.state,r.state)
  assert.equal(reads,5)
+ // Exercise the browser action and MCP continuation on the same R2 state.
+ assert.equal(net.mock.callCount(),0)
+ const ask='ask-fixture'
+ const submit=async()=>worker.fetch(new Request('https://fixture.invalid/stage1/start',{
+  method:'POST',headers:{origin:'https://fixture.invalid','content-type':'application/json'},
+  body:JSON.stringify({mode:'research',run:ask,symbol:'NVDA',question:'Price risk?'})}),{BUCKET})
+ const initial=await (await submit()).json()
+ assert.equal(net.mock.callCount(),1)
+ assert.equal(net.mock.calls[0].arguments[0],'https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json')
+ assert.equal(initial.input.history50.length,500)
+ assert.equal(initial.input.dataQuality.secStatus,'archive')
+ assert.equal(initial.input.priceId,r.state.input.priceId)
+ const act=async (revision,choice)=>JSON.parse((await call({action:'step',choice_json:JSON.stringify({
+  run:ask,stage1:true,op:'step',actor:'manager',reason:'test',revision,choice})})).content[0].text)
+ assert.equal((await act(0,{name:'returns_risk',window:500})).revision,1)
+ const final=await act(1,{text:'Historical [e1]'})
+ assert.equal(final.status,'completed')
+ const page=await (await worker.fetch(new Request('https://fixture.invalid/stage1/state?run='+ask),{BUCKET})).json()
+ assert.deepEqual(page.envelope.decision,final.envelope)
+ assert.equal((await (await submit()).json()).revision,2)
  const audit=JSON.parse((await call({action:'read',choice_json:JSON.stringify({run,stage1:true,op:'audit'})})).content[0].text)
  assert.equal(audit.trading_approved,false)
  assert.equal(audit.usage.data_credits+audit.usage.ai_credits+audit.usage.requests,0)

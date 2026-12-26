@@ -38,7 +38,7 @@ export async function start(db,p,collector=collect){
  }
  // Renew only an expired initial reservation. Changing the timestamp changes
  // the object ETag so a late collector cannot publish or block the new run.
- const initial={run,symbol,question,...(p.mode==='metrics'?{mode:p.mode}:{}),
+ const initial={run,symbol,question,...(['metrics','research'].includes(p.mode)?{mode:p.mode}:{}),
   ...(p.mode==='stored500'?{mode:p.mode,storedPriceId:p.storedPriceId}:{}),revision:0,status:'collecting',created:previous?.created??now(),history:[],attempts:0,
   collectionStartedAt:new Date(t).toISOString(),requiresWeb:!!p.web,
   receipts:[],budget:{max_attempts:limit,provider_credits:0,ai_credits:0},elapsed_ms:0}

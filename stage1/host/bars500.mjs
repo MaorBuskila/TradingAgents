@@ -39,7 +39,7 @@ export async function readPages500(getBars,signal){
   return pages
 }
 
-export async function research500({run,question,getBars,call,...callbacks}){
+export async function research500({run,question,getBars,call,secProof,refreshSec=false,...callbacks}){
   check(typeof run==='string'&&/^bars-[a-z0-9-]{1,27}$/.test(run)&&typeof question==='string'&&
     question.trim()&&question.length<=800,'invalid bars request')
   let priceId
@@ -63,7 +63,7 @@ export async function research500({run,question,getBars,call,...callbacks}){
     const pages=await readPages500(getBars,callbacks.signal)
     priceId=pages[0].priceId
     let reply
-    try{reply=await invoke('start500',{question,symbol:'NVDA',pages})}
+    try{reply=await invoke('start500',{question,symbol:'NVDA',pages,secProof,refreshSec})}
     catch{reply=await invoke('read')}
     state=verify(decode(reply))
   }

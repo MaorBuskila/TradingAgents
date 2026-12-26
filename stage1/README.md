@@ -26,3 +26,9 @@ Follow the parent cloud245 build instructions with the authorized archive at clo
     esbuild stage1/engine/worker.mjs --platform=node --target=es2022 --format=esm --bundle --outfile=/tmp/research-worker.js --minify --external:node:*
 
 Use the governance validator on the audit response and see verification/README.md for independent integration checks. Provider promotion remains on hold.
+
+## Free-form lab requests
+
+A successful start500 publishes a per-session reference to its verified stored input. The browser submits mode research with an ask- run ID. The equivalent lab MCP operation is research. A missing current session blocks intake. The worker rechecks the digest and dates and attempts a public SEC Company Facts lookup before opening the run. A failed lookup retains explicitly dated context. In start500 the host can supply refreshSec=true or secProof with accession, period, date, canonical url, revenue and income in USD millions, and retrievedAt in UTC within five minutes. Such an observation is not independent attestation or a guarantee of the latest filing.
+
+The browser offers a ChatGPT handoff with the run ID. A user must send the prompt in ChatGPT. The active host reads the existing run and chooses steps until final. The page polls that run while visible. No background model, schedule or provider key is installed by this route.
