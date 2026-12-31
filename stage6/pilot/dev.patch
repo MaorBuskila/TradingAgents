@@ -1,0 +1,238 @@
+diff --git a/app/review/days.mjs b/app/review/days.mjs
+new file mode 100644
+index 0000000..fd09f90
+--- /dev/null
++++ b/app/review/days.mjs
+@@ -0,0 +1 @@
++export const days=['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-04']
+diff --git a/app/review/live.mjs b/app/review/live.mjs
+new file mode 100644
+index 0000000..24aa3b3
+--- /dev/null
++++ b/app/review/live.mjs
+@@ -0,0 +1,57 @@
++import assert from 'node:assert/strict'
++import {validate} from './reports.mjs'
++import build from './engine.mjs'
++let loaded
++
++
++const validDate=d=>typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
++  Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d
++
++function devGate({symbol,source,basis,currency,timeframe,priceId,bars,day,filing:f,limitations}){
++  assert(/^[A-Z]{1,6}$/.test(symbol) && source==='Alpaca SIP' && basis==='raw' &&
++    currency==='USD' && timeframe==='1Day' && typeof priceId==='string' && priceId.trim(),'Dev source')
++  assert(bars.length===50 && bars.at(-1).day===day && day<=new Date().toISOString().slice(0,10),'window')
++  assert(bars.every((b,i)=>validDate(b.day) && (!i || bars[i-1].day<b.day) &&
++    ![0,6].includes(new Date(b.day).getUTCDay()) && (!b.symbol || b.symbol===symbol) &&
++    [b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x) && x>0 && x>=b.low && x<=b.high) &&
++    Number.isSafeInteger(b.volume) && b.volume>=0),'OHLCV')
++  assert(Number.isSafeInteger(f.cik) && f.cik>0,'CIK')
++  const prefix='https://www.sec.gov/Archives/edgar/data/'+f.cik+'/'
++  assert(f.url.startsWith(prefix) && /^\d{18}\/[\w.-]+\.html?$/.test(f.url.slice(prefix.length)),'SEC URL')
++  assert(validDate(f.period) && validDate(f.filed) && f.period<f.filed && f.filed<=day,'filing dates')
++  assert(f.metric?.trim() && f.unit==='USD millions' &&
++    [f.value,f.priorYearValue].every(v=>Number.isFinite(v) && v>0),'comparative values')
++  assert(Array.isArray(limitations) && limitations.every(x=>typeof x==='string' && x.trim()),'limitations')
++}
++
++export async function live({row,fact,question,decisions=[],state,limitations=[],choose,save}){
++  assert(Array.isArray(decisions) && !(choose && decisions.length),'decision channel')
++  const {symbol,source,basis,currency,timeframe,priceId}=row
++  const bars=row.bars.slice(-50), day=bars.at(-1)?.day
++  const filing={metric:'Quarterly revenue',unit:'USD millions',...fact}
++  const snapshot={symbol,source,basis,currency,timeframe,priceId,bars,day,filing,
++    limitations:['Raw Dev prices. Corporate actions and closing prices are unverified.',...limitations]}
++  const {runHost,bridge}=await (loaded??=build(devGate))
++  let index=0
++  const result=await runHost(snapshot,question,{bridge,state,save,choose:async context=>{
++    const choice=choose?await choose(context):decisions[index]
++    if(choice==null)return null
++    index++
++    return {revision:context.revision,...choice}
++  }})
++  if(!choose)assert.equal(index,decisions.length,'unused decisions')
++  if(result.report){
++    validate(result.report,symbol,day,bars,{[symbol]:fact.cik})
++    for(const [i,{name}] of result.report.trace.entries()){
++      if(name==='filing'||name==='yoy'){
++        const e=result.report.evidence[i]
++        const expected=name==='filing'?fact.value:100*(fact.value/fact.priorYearValue-1)
++        assert(e.source===fact.url && e.day===fact.filed && e.period===fact.period &&
++          Math.abs(e.value-expected)<1e-7,'SEC arithmetic')
++      }
++    }
++  }
++  return result
++}
++
++
+diff --git a/app/review/page.tsx b/app/review/page.tsx
+index 8285ffe..829e81d 100644
+--- a/app/review/page.tsx
++++ b/app/review/page.tsx
+@@ -2,2 +2,3 @@ import {env} from 'cloudflare:workers'
+ import {requireChatGPTUser,getChatGPTUser} from '../chatgpt-auth'
++import {days} from './days.mjs'
+ import sealed from './sealed.json'
+@@ -11,5 +12,7 @@ export default async function Page(){
+  <a href="/">חזרה לסריקה</a><h1>המחקר שלי · Dev</h1>
+- <p>הבעלות אומתה והדוחות נקראו מהמאגר המוצפן. התאמה לתיק השמור מ־{result[0].effectiveAt.slice(0,10)}.</p>
+- <p>שחזור היסטורי בלבד · מחירי סגירה גולמיים · ללא מסחר</p>
+- {result.reverse().map(({day,entries}:any)=><section key={day}><h2>{day} · {entries.length} דוחות מתוך 50 מניות</h2>
++ <p>פיילוט יומי · {result.filter((r:any)=>r.live).length} מתוך 5 ימי מסחר נשמרו · מחירי סגירה גולמיים · ללא מסחר</p>
++ <nav style={{display:'flex',gap:10,flexWrap:'wrap'}}>{days.map((d:string)=><a key={d} href={'#d'+d} style={{color:'inherit',padding:8,border:'1px solid #798994',borderRadius:10}}>{d} · {result.some((r:any)=>r.day===d)?'נשמר':Date.now()>=Date.parse(d)+36*3600000?'חסר':'ממתין'}</a>)}</nav>
++ {result.reverse().map(({day,entries,live,effectiveAt}:any)=><section key={day} id={'d'+day}><h2>{live?'תדריך יומי':'שחזור היסטורי'} · {day}</h2>
++ <p>{entries.length} דוחות מתוך 50 מניות · התיק עודכן ב־{effectiveAt.slice(0,10)} {live&&' · נבדק ב־'+entries[0].notices[0].message}</p>
++ {live&&<ul>{entries.map((e:any)=><li key={e.symbol}><bdi>{e.symbol}</bdi> · {e.summary}</li>)}</ul>}
+  {entries.map((e:any)=><details key={e.symbol} style={{padding:14,border:'1px solid #798994',borderRadius:12,marginBottom:10}}>
+diff --git a/app/review/rank.mjs b/app/review/rank.mjs
+new file mode 100644
+index 0000000..7721f50
+--- /dev/null
++++ b/app/review/rank.mjs
+@@ -0,0 +1,37 @@
++import assert from 'node:assert/strict'
++import {scan} from './scan.mjs'
++export function rank(rows) {
++  assert.equal(rows.length,50)
++  for (const r of rows) {
++    assert(r.source==='Alpaca SIP' && r.basis==='raw' && r.currency==='USD' &&
++      r.timeframe==='1Day' && r.bars.length===300,'invalid Dev panel')
++    assert(r.bars.every((b,i)=>b.day===rows[0].bars[i].day && (!b.symbol || b.symbol===r.symbol)),'mixed panel')
++  }
++  return scan(rows)
++}
++
++// Existing completed jobs consume slots before any new work.
++export function select(ranked, holdings=[], completed=[], last=new Map()) {
++  const held=new Set(holdings)
++  const chosen=new Set(completed)
++  assert(chosen.size===completed.length && chosen.size<=5 &&
++    completed.every(s=>ranked.some(r=>r.symbol===s)),'invalid completed set')
++  const available=()=>ranked.filter(r=>!chosen.has(r.symbol))
++  const count=flag=>[...chosen].filter(s=>held.has(s)===flag).length
++  function fill(flag,n){
++    for(const {symbol} of available()) {
++      if(chosen.size>=4 || count(flag)>=n) break
++      if(held.has(symbol)===flag) chosen.add(symbol)
++    }
++  }
++  fill(true,2)
++  fill(false,2)
++  for(const {symbol} of available()) if(chosen.size<4) chosen.add(symbol)
++  if(chosen.size<5){
++    const pool=available().sort((a,b)=>(last.get(a.symbol)||'').localeCompare(last.get(b.symbol)||''))
++    chosen.add(pool[0].symbol)
++  }
++  return [...chosen]
++}
++
++
+diff --git a/app/review/review.mjs b/app/review/review.mjs
+index 40bc911..25afc2f 100644
+--- a/app/review/review.mjs
++++ b/app/review/review.mjs
+@@ -1 +1,2 @@
++import {days} from './days.mjs'
+ import {openD1,writerD1} from './d1.mjs'
+@@ -35,2 +36,6 @@ export async function review(env,getChatGPTUser,sealed){
+  }
++ for(const day of days){
++  const item=await reader.read({expected:day,mode:'five'})
++  if(item)results.push({day,live:true,effectiveAt:item.entries[0].notices[1].message,entries:item.entries.slice(0,mode==='five'?5:2)})
++ }
+  return results
+diff --git a/lib/alpaca/mcp.mjs b/lib/alpaca/mcp.mjs
+index 18b0253..6c51843 100644
+--- a/lib/alpaca/mcp.mjs
++++ b/lib/alpaca/mcp.mjs
+@@ -1 +1,2 @@
++import {pilot,pilotTools} from '../../app/review/pilot.mjs'
+ import {audit as coverage32,reconcile} from '../tauric32/audit.mjs'
+@@ -68,2 +69,3 @@ const tools = [
+       required:['symbol']},annotations:readOnly},
++  ...pilotTools,
+ ]
+@@ -90,2 +92,3 @@ function validArguments(name, args={}) {
+   if (!record(args)) return false
++  if(pilotTools.some(t=>t.name===name))return Object.keys(args).every(k=>k==="payload"&&typeof args[k]==="string")
+   if(name===storedTool)return validStoredArgs(args)
+@@ -151,2 +154,3 @@ export async function handleMcp(request,env) {
+   try {
++    if(pilotTools.some(t=>t.name===params.name)){try{return output(id,await pilot(env,request.headers,params.arguments??{},params.name===pilotTools[1].name))}catch(e){return output(id,{error:["access_denied","outside_session","stale_panel","portfolio_coverage","invalid_portfolio","invalid_job","incomplete_research","changed_panel","readback_failed","missing or unknown citations","invalid delegation","stale or invalid choice"].includes(e.message)?e.message:"validation_failed"})}}
+     // A scheduled call never forwards the RPC body to the clock or transport.
+diff --git a/tests/mcp.test.mjs b/tests/mcp.test.mjs
+index 3edd9bb..18b9aa9 100644
+--- a/tests/mcp.test.mjs
++++ b/tests/mcp.test.mjs
+@@ -45,3 +45,3 @@ function dbEnv(t) {
+ 
+-test('stateless discovery of the two original tools and thirteen restricted research tools',async()=>{
++test('stateless discovery of the two original tools and fifteen restricted research tools',async()=>{
+   assert.deepEqual((await send(null,{method:'server/discover'},false)).result,
+@@ -49,3 +49,3 @@ test('stateless discovery of the two original tools and thirteen restricted rese
+   const tabs=(await send(null,{method:'tools/list'},false)).result.tools
+-  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars'])
++  assert.deepEqual(tabs.map(tab=>tab.name),[read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars','inspect_dev_session','complete_dev_session'])
+   for(const tab of tabs.slice(0,4))assert.deepEqual(tab.inputSchema,{type:'object',properties:{},additionalProperties:false})
+@@ -53,3 +53,3 @@ test('stateless discovery of the two original tools and thirteen restricted rese
+   assert.equal(tabs[1].annotations.readOnlyHint,false)
+-  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true,false,true])
++  assert.deepEqual(tabs.map(tab=>tab.annotations.readOnlyHint),[true,false,true,false,true,true,true,true,true,false,false,true,true,false,true,true,false])
+   assert.deepEqual(tabs[4].inputSchema.properties.symbol.enum,SYMBOLS)
+@@ -61,3 +61,3 @@ test('unauthenticated calls have no output or database access',async()=>{
+   const denied={get DB(){accesses++}}
+-  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars'])assert.equal(await send(denied,call(name),false),null)
++  for(const name of [read,check,progress,collect,inputs,role,'get_v2313_coverage','get_v2313_agent_inputs','get_v2313_role_input','collect_v2313_research','advance_v2317_brief','get_v2320_performance','inspect_tauric_nvda_2431','audit_tauric_2432','get_stored_alpaca_bars','inspect_dev_session','complete_dev_session'])assert.equal(await send(denied,call(name),false),null)
+   assert.equal(accesses,0)
+diff --git a/tests/pilot.test.mjs b/tests/pilot.test.mjs
+new file mode 100644
+index 0000000..661e4c2
+--- /dev/null
++++ b/tests/pilot.test.mjs
+@@ -0,0 +1,43 @@
++import {pilot} from '../app/review/pilot.mjs'
++import {SYMBOLS} from '../lib/alpaca/adapter.mjs'
++import {windowOf} from '../lib/alpaca/daily.mjs'
++import {DatabaseSync} from 'node:sqlite'
++import assert from 'node:assert/strict'
++import test from 'node:test'
++test('Dev session atomic publication, identity, evidence, replay and freshness',async t=>{
++ const day='2026-12-28',readAt='2026-12-29T04:00:00Z'
++ t.mock.timers.enable({apis:['Date'],now:Date.parse(readAt)})
++ const db=new DatabaseSync(':memory:')
++ db.exec("CREATE TABLE portfolio_draft(id TEXT,user_id TEXT);INSERT INTO portfolio_draft VALUES('primary','owner'); CREATE TABLE stage5_reports(user_id TEXT,day TEXT,nonce BLOB,payload BLOB,PRIMARY KEY(user_id,day))")
++ const bar=day=>({day,open:90,low:80,high:120,close:92+Number(day.slice(-1)),volume:10000})
++ const bars=[]
++ for(let d=Date.parse('2026-12-23');bars.length<500;d-=86400000)if(![0,6].includes(new Date(d).getUTCDay()))bars.unshift(bar(new Date(d).toISOString().slice(0,10)))
++ const history=SYMBOLS.map(symbol=>({symbol,bars:JSON.stringify(bars)}))
++ const samples=['2026-12-24',day].map(day=>{
++  const phase='late',started=new Date(windowOf(day,phase).start).toISOString()
++  return {day,phase,payload:JSON.stringify([{started,captured:started,requests:1,bars:Object.fromEntries(SYMBOLS.map(s=>[s,bar(day)]))}])}
++ })
++ const env={S5_KEY:btoa('a'.repeat(32)),S5_MODE:'five',S5_OWNER_EMAIL:'owner@test',DB:{
++  prepare(sql){return {bind(...args){return {first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})}}}},
++  batch:()=>[history,samples].map(results=>({success:true,results}))}}
++ const h=new Headers({'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@test'})
++ const input={day,readAt,effectiveAt:'2026-12-20T00:00:00Z',holdings:['NVDA','MSFT'],jobs:{}}
++ const run=(commit=false)=>pilot(env,h,{payload:JSON.stringify(input)},commit)
++ await assert.rejects(pilot(env,new Headers(),{},false),/access_denied/)
++ const sample=samples.pop()
++ await assert.rejects(run(),/stale_panel/)
++ samples.push(sample)
++ const {picks,token}=await run()
++ input.token=token
++ assert.equal(picks.length,5)
++ await assert.rejects(run(true),/invalid_job/)
++ for(const {symbol} of picks)input.jobs[symbol]={question:'What changed for '+symbol+'?',fact:{cik:1,url:'https://www.sec.gov/Archives/edgar/data/1/000000000000000001/test.htm',filed:'2026-12-01',period:'2026-09-30',value:20,priorYearValue:17},decisions:['close','filing','yoy'].map(name=>({name,reason:'verify '+name}))}
++ const {pending}=await run()
++ for(const [s,c] of Object.entries(pending)){
++  assert.equal(c.evidence.length,3)
++  input.jobs[s].decisions.push({name:'delegate',agent:'risk',task:'Check for material risks',report:'Review [e1][e2][e3]',reason:'review evidence'},{name:'finish',summary:'Research [e1][e2][e3][e4]',reason:'done'})
++ }
++ assert.equal((await run(true)).status,'saved')
++ assert.equal((await run(true)).status,'already_complete')
++ assert.equal(db.prepare('select count(*) n from stage5_reports').get().n,1)
++})

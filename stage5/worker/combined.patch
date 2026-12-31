@@ -1,0 +1,912 @@
+diff --git a/app/DailyReview.tsx b/app/DailyReview.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..2926123c1c8bc2f5ce8ebe775326d17b8e0e6412
+--- /dev/null
++++ b/app/DailyReview.tsx
+@@ -0,0 +1,24 @@
++type Entry = {
++  symbol:string, day:string, summary:string, sources:string[],
++  report:{limitations:string[], evidence:{id:string,label:string,value:string|number,source:string,unit:string}[],
++          trace:{name:string,reason:string,agent?:string,task?:string}[]}
++}
++export type DailyData = {day:string,reports:Entry[]}
++export default function DailyReview({daily,symbol,marketDay}:{
++  daily?:DailyData,symbol:string,marketDay?:string
++}){
++  const item=daily?.day===marketDay && daily?.reports.find(r=>r.symbol===symbol && r.day===marketDay)
++  if(!item)return <p role="status">אין דוח v24 תואם למניה וליום הגרף.</p>
++  return <section className="st-review" dir="rtl">
++    <h3>מחקר v24 · <bdi>{symbol}</bdi> · <bdi>{marketDay}</bdi></h3>
++    <p>{item.summary}</p>
++    <details><summary>ראיות, מקורות והחלטות המנוע</summary>
++      {item.report.evidence.map(e=><p key={e.id}><bdi>[{e.id}] {e.label}</bdi> · {e.value} {e.unit} · {e.source}</p>)}
++      {item.sources.filter(url=>url.startsWith('https://www.sec.gov/Archives/')).map(url=>
++        <a key={url} href={url} target="_blank" rel="noreferrer">דיווח החברה ב־SEC</a>)}
++      {item.report.trace.map((t,i)=><p key={i}>{t.name} {t.agent} {t.task} · {t.reason}</p>)}
++    </details>
++    <p>{item.report.limitations.join(' · ')}</p>
++    <small>נתוני סגירה גולמיים שטרם אומתו · למחקר בלבד</small>
++  </section>
++}
+diff --git a/app/Morning14.tsx b/app/Morning14.tsx
+index c6adadee0c26584ab3d6ad5e614f9b78f60c6c53..8dd10acdeb213d13dc966957d41a53d78c4e42ef 100644
+--- a/app/Morning14.tsx
++++ b/app/Morning14.tsx
+@@ -108,11 +108,11 @@ export default function Morning14({onPick}:{onPick:PickSymbol}){
+     const controller=new AbortController()
+     const timeout=window.setTimeout(()=>controller.abort(),30000)
+     const archive=new URLSearchParams(window.location.search).get('brief')
+-    fetch('/api/morning14'+(archive?'?day='+encodeURIComponent(archive):''),{cache:'no-store',signal:controller.signal})
++    fetch('/api/morning14'+(archive!==null?'?day='+encodeURIComponent(archive):''),{cache:'no-store',signal:controller.signal})
+       .then(async r=>{
+         if(!r.ok)throw Error()
+         const data:Brief=await r.json()
+-        if(!checked(data))throw Error()
++        if(!checked(data)||(archive!==null&&(!data.archived||data.day!==archive)))throw Error()
+         if(active)setBrief(data)
+       }).catch(()=>{if(active)setFailed(true)}).finally(()=>window.clearTimeout(timeout))
+     return ()=>{active=false;controller.abort();window.clearTimeout(timeout)}
+diff --git a/app/Performance20.tsx b/app/Performance20.tsx
+index ddba91269359d54f5aa579e52763b3766a483967..dbcde30d779d5b98b2d8e03c4e794ac1ce3d26f4 100644
+--- a/app/Performance20.tsx
++++ b/app/Performance20.tsx
+@@ -1,6 +1,7 @@
+ 'use client'
+ import {useEffect,useState} from 'react'
+ import './performance20.css'
++import {benchmarkCoverage,sampleSummary} from './benchmarkCoverage'
+ type N=number|null
+ type Stats={count:number,meanPct:N,medianPct:N,winPct:N,maePct:N,mfePct:N,spyPct:N,qqqPct:N,spyCount:number,qqqCount:number,pending:number}
+ type Group={signals:number,horizons:Record<number,Stats>}
+@@ -11,33 +12,45 @@ type Data={stocks:Record<string,Group>,benchmarkError:string|null,report:Group&{
+   byTrigger:Record<string,Record<number,Stats>>,portfolio:Record<number,{totalPct:N,sharpe:N,maxDrawdownPct:N,trades:number,open:boolean,positions:{symbol:string,entryDay:string,through:string,closed:boolean,netPct:number}[]}>},
+   ledger:{entries:Entry[],quiet:number,excluded:number,summary:{horizon:number,pairedCount:number,meanSpreadPct:N}[],
+   roleStats:{id:string,reports:number,supported:number,stances:{stance:string,horizon:number,count:number,meanPct:N}[]}[]}}
+-const pct=(v:N)=>v==null?'—':v.toFixed(2)+'%'
+-const num=(v:N)=>v==null?'—':v.toFixed(2)
++const pct=(v:N)=>!Number.isFinite(v)||v==null?'—':v.toFixed(2)+'%'
++const num=(v:N)=>!Number.isFinite(v)||v==null?'—':v.toFixed(2)
+ const labels=['טכני','סנטימנט','חדשות','דוחות כספיים','תרחיש חיובי','תרחיש שלילי','מנהל מחקר','סוחר','סיכון גבוה','סיכון נמוך','סיכון מאוזן','מנהל תיק']
+ const triggers:Record<string,string>={move:'תנועה בלבד',cross:'חציית ממוצע 50',volume:'מחזור חריג',both:'חצייה ומחזור חריג'}
+ function Line({label,value}:{label:string,value:string}){
+  return <div className="p20-line"><span>{label}</span><bdi dir="ltr">{value}</bdi></div>
+ }
+-function StatsBlock({s}:{s:Stats}){
++function Benchmark({ticker,total,matched,spread}:{ticker:string,total:number,matched:number,spread:N}){
++ const {state,ratio,value}=benchmarkCoverage(total,matched,spread)
++ const title=state==='full'?'כיסוי מלא':state==='partial'?'כיסוי חלקי':state==='invalid'?'כיסוי לא ידוע':'אין פער זמין'
++ return <div className="p20-coverage" data-state={state}>
++  <span>פער מול <bdi>{ticker}</bdi></span>
++  <strong>{title} <bdi dir="ltr">{ratio}</bdi></strong>
++  <bdi dir="ltr">{num(value)}</bdi>
++ </div>
++}
++function StatsBlock({s}:{s?:Stats}){
++ if(!s)return <p role="status">חסרים נתונים לטווח הזה.</p>
++ const sample=<p className="p20-sample">{sampleSummary(s.count,s.pending)}</p>
++ if(!Number.isSafeInteger(s.count)||s.count<=0)return sample
+  return <>
++  {sample}
+   <div className="p20-grid">
+-    <Line label="תצפיות שהושלמו" value={String(s.count)}/>
+     <Line label="תשואה ממוצעת נטו" value={pct(s.meanPct)}/>
+     <Line label="חציון" value={pct(s.medianPct)}/>
+     <Line label="תשואות חיוביות" value={pct(s.winPct)}/>
+     <Line label="שפל ממוצע מהכניסה" value={pct(s.maePct)}/>
+     <Line label="שיא ממוצע מהכניסה" value={pct(s.mfePct)}/>
+-    <Line label={'פער מול SPY · '+s.spyCount} value={num(s.spyPct)}/>
+-    <Line label={'פער מול QQQ · '+s.qqqCount} value={num(s.qqqPct)}/>
+   </div>
+-  <small>הפערים בנקודות אחוז מול קרנות שעוקבות אחר S&P 500 ו־Nasdaq 100. המספר ליד כל קרן מציין כמה חלונות תואמים נמצאו.</small>
++  <Benchmark ticker="SPY" total={s.count} matched={s.spyCount} spread={s.spyPct}/>
++  <Benchmark ticker="QQQ" total={s.count} matched={s.qqqCount} spread={s.qqqPct}/>
++  <small>הפער בנקודות אחוז מחושב רק לתצפיות עם תאריכים תואמים. הכיסוי מציג כמה מהתצפיות שהושלמו נכללו בהשוואה לכל קרן. בכיסוי חלקי המדגמים עשויים להיות שונים.</small>
+  </>
+ }
+ function Decision({entry:e,h}:{entry:Entry,h:number}){
+- const x=e.outcomes[h]
+- return <details><summary><bdi>{e.day} · {e.symbol} · {e.rating}</bdi>　{x.status==='ok'?<bdi>{pct(x.netPct)}</bdi>:x.status==='pending'?'ממתין לנתונים':'חסרים נתונים'}</summary>
++ const x=e.outcomes?.[h]
++ return <details><summary><bdi>{e.day} · {e.symbol} · {e.rating}</bdi>　{x?.status==='ok'?<bdi>{pct(x.netPct)}</bdi>:x?.status==='pending'?'ממתין לנתונים':'חסרים נתונים'}</summary>
+  <p>הבחירה הטכנית הייתה <bdi>{e.technicalPick??'ללא מועמדת'}</bdi>. הדירוג הוא סימולציה. המסחר חסום.</p>
+- {x.status==='ok'&&<p>תקופת המדידה <bdi dir="ltr">{x.entryDay} → {x.exitDay}</bdi> · פער בנקודות אחוז <bdi>SPY {num(x.excess.SPY)} · QQQ {num(x.excess.QQQ)}</bdi></p>}
++ {x?.status==='ok'&&<p>תקופת המדידה <bdi dir="ltr">{x.entryDay} → {x.exitDay}</bdi> · פער בנקודות אחוז <bdi>SPY {num(x.excess?.SPY)} · QQQ {num(x.excess?.QQQ)}</bdi></p>}
+  {e.roles.map((r,i)=><Line key={r.id} label={labels[i]} value={(r.stance??'')+' '+(r.supported===null?'אין בדיקה':r.supported?'יש אסמכתאות':'חסר ביסוס')}/>)}
+  </details>
+ }
+@@ -50,20 +63,20 @@ export default function Performance20({symbol}:{symbol:string}){
+    fetch('/api/performance20',{cache:'no-store',signal:ctrl.signal}).then(async r=>{
+      if(!r.ok)throw Error()
+      const d=await r.json() as Data & {trading_approved:boolean}
+-     if(d.trading_approved!==false||!d.report?.horizons||!d.ledger?.entries)throw Error()
++     if(d.trading_approved!==false||!d.report?.horizons||!Array.isArray(d.ledger?.entries)||!Array.isArray(d.ledger.summary)||!Array.isArray(d.ledger.roleStats))throw Error()
+      if(!ctrl.signal.aborted)set(d)
+    }).catch(()=>{if(!ctrl.signal.aborted)fail(true)})
+    return ()=>ctrl.abort()
+  },[open,data])
+- const r=data?.report,p=r?.portfolio[h],l=data?.ledger,stock=data?.stocks[symbol],pair=l?.summary.find(x=>x.horizon===h)
++ const r=data?.report,p=r?.portfolio?.[h],l=data?.ledger,stock=data?.stocks?.[symbol],pair=l?.summary.find(x=>x.horizon===h)
+  const decisions=l?.entries.filter(e=>e.symbol===symbol)??[]
+  return <section dir="rtl" className="p20">
+   <button className="p20-toggle" aria-expanded={open} onClick={()=>show(!open)}>ביצועים ויומן החלטות · <bdi>{symbol}</bdi><span>{open?'−':'+'}</span></button>
+-  {open&&(!r||!p||!l||!stock?<p role="status">{error?'הנתונים לא זמינים כרגע. סגירה ופתיחה ינסו שוב.':'מחשב ביצועים על 50 מניות…'}</p>:<>
++  {open&&(!r||!l?<p role="status">{error?'הנתונים לא זמינים כרגע. סגירה ופתיחה ינסו שוב.':'טוען נתוני ביצועים…'}</p>:<>
+     <div className="p20-tabs">ימי מסחר {[5,20,60].map(k=><button key={k} aria-pressed={h===k} onClick={()=>setH(k)}>{k}</button>)}</div>
+     <h4>בחירות טכניות · <bdi>{symbol}</bdi></h4>
+-    {stock.signals?<StatsBlock s={stock.horizons[h]}/>:<p>המניה לא דורגה ראשונה בסריקה ההיסטורית.</p>}
+-    {data?.benchmarkError&&<p>נתוני קרנות הייחוס אינם זמינים. פערים חסרים מסומנים במקף.</p>}
++    {!stock?<p role="status">אין נתוני ביצועים למניה הזו.</p>:stock.signals?<StatsBlock s={stock.horizons?.[h]}/>:<p>המניה לא דורגה ראשונה בסריקה ההיסטורית.</p>}
++    {data?.benchmarkError&&<p>אירעה שגיאה בטעינת נתוני ההשוואה. מקף מציין פער שאינו זמין.</p>}
+     <h4>החלטות מחקר · <bdi>{symbol}</bdi></h4>
+     {decisions.length?decisions.map(e=><Decision key={e.day} entry={e} h={h}/>):<p>טרם נשמרה למניה החלטה עם מועד השלמה מאומת ביומן היומי.</p>}
+     <details><summary>יומן המחקר · {l.entries.length} החלטות בכל המניות</summary>
+@@ -79,11 +92,13 @@ export default function Performance20({symbol}:{symbol:string}){
+      <p><bdi dir="ltr">{r.start} → {r.end}</bdi> · {r.signals} בחירות · {r.quiet} ימים שקטים · {r.skipped} ימים שנפסלו</p>
+      <StatsBlock s={r.horizons[h]}/>
+      <h4>תשואה ממוצעת לפי טריגר</h4>
+-     {Object.entries(r.byTrigger).map(([key,v])=><Line key={key} label={triggers[key]} value={pct(v[h].meanPct)+' · n='+v[h].count}/>)}
++     {Object.entries(r.byTrigger??{}).map(([key,v])=><Line key={key} label={triggers[key]} value={v[h]?pct(v[h].meanPct)+' · n='+v[h].count:'—'}/>)}
+      <h4>סימולציה עם החזקה אחת בכל רגע</h4>
+-     {p.totalPct==null?<p>חסר רצף מחירים תקין לחישוב הסימולציה.</p>:<>
++     {p?.totalPct==null?<p>חסר רצף מחירים תקין לחישוב הסימולציה.</p>:<>
++     <p className="p20-sample">החזקות שנסגרו · {p.trades}{p.open?' · החזקה פתוחה אחת משוערכת בסגירה האחרונה':''}</p>
++     <small>במדגם קטן החזקה אחת יכולה להשפיע מאוד על התוצאה. תצפיות חופפות מהבדיקה למעלה אינן עסקאות נפרדות בסימולציה.</small>
+      <Line label="תשואה מצטברת" value={pct(p.totalPct)}/><Line label="ירידה מרבית" value={pct(p.maxDrawdownPct)}/><Line label="Sharpe שנתי" value={num(p.sharpe)}/>
+-     <p>{p.trades} החזקות נסגרו{p.open?' ועוד אחת משוערכת בסגירה האחרונה':''}. תשואת המזומן והריבית חסרת הסיכון הונחו כאפס.</p>
++     <p>תשואת המזומן והריבית חסרת הסיכון הונחו כאפס.</p>
+      <details><summary>פירוט ההחזקות בסימולציה</summary>
+        {p.positions.map(v=><Line key={v.entryDay} label={v.symbol+' · '+v.entryDay+' / '+v.through+(v.closed?'':' · פתוחה')} value={pct(v.netPct)}/>)}
+      </details></>}
+diff --git a/app/Research13.tsx b/app/Research13.tsx
+index f01cd42bd3e070e04cb1574fe6a85c33ac326df4..bd125cfae3f0dd2f31d8e10d776f502ec87c46f6 100644
+--- a/app/Research13.tsx
++++ b/app/Research13.tsx
+@@ -1,6 +1,7 @@
+ 'use client'
+ 
+ import {useEffect,useState} from 'react'
++import {channelSummary,freshness,timestamp,validCoverage} from './researchFreshness'
+ 
+ type Headline={title:string,publishedAt:string,publisher:string,url:string}
+ type Fact={unit:string,value:number,basis:string}
+@@ -12,9 +13,9 @@ type Snapshot={
+   eligible:string[]
+   report:null|{
+     symbol?:string,asOf:string,captured:string
+-    news:{basis?:string,liveCount?:number,unique7d:number,channels7d:number,families48h:number,items:Headline[],sources:Channel[]}
+-    filings:{method?:string,asOf:string,filing:Filing|null,facts:Record<string,Fact>}
+-    social:{score:number|null,authors:number,qualifyingPlatforms:number,count:number,sources:Channel[]}
++    news:{asOf?:string,basis?:string,liveCount?:number,unique7d:number,channels7d:number,families48h:number,items:Headline[],sources:Channel[]}
++    filings:{reviewedAt?:string,method?:string,asOf:string,filing:Filing|null,facts:Record<string,Fact>}
++    social:{asOf?:string,score:number|null,authors:number,qualifyingPlatforms:number,count:number,sources:Channel[]}
+     tone?:{score:number|null,classified:number,families:number,positive:number,negative:number}
+     community?:{
+       tradestie?:Community<{comments:number,polarity:number,sentiment:string}>
+@@ -29,7 +30,7 @@ const numbers=new Intl.NumberFormat('en-US',{maximumFractionDigits:2})
+ const signed=new Intl.NumberFormat('en-US',{maximumFractionDigits:3,signDisplay:'exceptZero'})
+ const fmt=(x?:number|null)=>typeof x==='number'&&Number.isFinite(x)?numbers.format(x):'—'
+ const score=(x?:number|null)=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1?signed.format(x):null
+-const stamp=(s?:string)=>s&&Number.isFinite(Date.parse(s))?d.format(Date.parse(s)):'—'
++const stamp=(s?:string)=>s&&Number.isFinite(timestamp(s))?d.format(timestamp(s)):'—'
+ const date=(s?:string)=>s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s.split('-').reverse().join('.'):'—'
+ function safeLink(s:string,sec=false){
+   try{
+@@ -39,29 +40,43 @@ function safeLink(s:string,sec=false){
+   }catch{}
+   return undefined
+ }
+-function Badge({ok}:{ok:boolean}){
+-  return <span className={ok?'r13-yes':'r13-no'}>{ok?'זמין לסוכן':'חסר מידע לסוכן'}</span>
++function Badge({ok,source,asOf,reviewedAt}:{ok:boolean,source:'news'|'social'|'filings',asOf?:string,reviewedAt?:string}){
++  const [now,setNow]=useState(Date.now)
++  useEffect(()=>{
++    const id=window.setInterval(()=>setNow(Date.now()),60000)
++    return ()=>window.clearInterval(id)
++  },[])
++  const {hours,state}=freshness(asOf,now,source,reviewedAt)
++  const available=ok&&state==='within'
++  return <>
++    <span className={available?'r13-yes':'r13-no'}>{available?'זמין לסוכן':state==='expired'?'חלון העדכניות חלף':state==='unknown'?'מועד המקור לא מאומת':'חסר מידע לסוכן'}</span>
++    <small className="r13-freshness" style={{flexBasis:'100%'}}>
++      {state!=='unknown'&&<>נכון ל־<bdi dir="ltr">{stamp(asOf)}</bdi> · </>}
++      חלון עדכניות של {hours===168?'7 ימים':hours+' שעות'}
++    </small>
++  </>
+ }
+ function Sources({feeds,social=false}:{feeds:Channel[],social?:boolean}){
+   const names:Record<string,string>={alpaca:'Alpaca',google:'Google News',yahoo:'Yahoo Finance',
+     bluesky:'Bluesky',mastodon:'Mastodon',hackernews:'Hacker News',stocktwits:'Stocktwits',tradingview:'TradingView'}
+-  if(!feeds?.length)return null
+-  return <details><summary>פירוט המקורות</summary>
++  const summary=channelSummary(feeds)
++  if(!summary)return <p className="r13-source-summary">לא התקבל פירוט מקורות.</p>
++  return <details><summary className="r13-source-summary">מקורות שהשיבו בהצלחה · <bdi dir="ltr">{summary.ok} / {summary.total}</bdi></summary>
+     <ul>{feeds.map(s=><li className="r13-line" key={s.id}>
+       <bdi>{names[s.id]??s.id}</bdi>
+       <span>{s.status==='ok'?(social?fmt(s.authors)+' כותבים':fmt(s.count)+' לפני איחוד'):
+-        s.status.startsWith('skipped_')?'המקור הושהה לאחר שגיאות':['throttled','http_429'].includes(s.status)?'מגבלת בקשות':['denied','http_403','http_401'].includes(s.status)?'הגישה נדחתה':'לא זמין'}</span>
++        s.status==='partial'?'מידע חלקי':s.status==='empty'?'ללא תוצאות':s.status.startsWith('skipped_')?'המקור הושהה לאחר שגיאות':['throttled','http_429'].includes(s.status)?'מגבלת בקשות':['denied','http_403','http_401'].includes(s.status)?'הגישה נדחתה':'לא זמין'}</span>
+     </li>)}</ul>
+   </details>
+ }
+ function Headlines({report:r,ok}:{report:Report,ok:boolean}){
+   const news=r.news,t=r.tone
+-  const items=news.items.filter(it=>safeLink(it.url)).slice(0,4)
++  const items=news.items.filter(it=>it&&safeLink(it.url)).slice(0,4)
+   return <article>
+-    <div className="r13-line"><h3>חדשות</h3><Badge ok={ok}/></div>
++    <div className="r13-line"><h3>חדשות</h3><Badge ok={ok} source="news" asOf={news.asOf??r.asOf}/></div>
+     <p><strong>{fmt(news.unique7d)}</strong> כותרות ייחודיות במדגם השבועי</p>
+     <p>{fmt(news.channels7d)} ערוצי איסוף בשבוע · {fmt(news.families48h)} קבוצות מפרסמים ב־48 שעות</p>
+-    {news.basis==='live_and_archive_sample'&&<p>מדגם משולב עם מידע שנשמר ב־23.12. באיסוף הנוכחי התקבלו {fmt(news.liveCount)} כותרות.</p>}
++    {news.basis==='live_and_archive_sample'&&<p>המדגם כולל כותרות מהארכיון. באיסוף הנוכחי התקבלו {fmt(news.liveCount)} כותרות.</p>}
+     {!!items.length&&<ul className="r13-news">{items.map((it,i)=><li key={i}>
+       <a href={safeLink(it.url)} dir="auto" rel="noreferrer noopener" target="_blank">{it.title}</a>
+       <small><bdi>{it.publisher}</bdi> · <bdi dir="ltr">{stamp(it.publishedAt)}</bdi></small>
+@@ -82,7 +97,7 @@ function Financials({data:f,ok}:{data:Report['filings'],ok:boolean}){
+   const rows=Object.keys(labels).filter(key=>f.facts[key]?.unit==='USD'&&Number.isFinite(f.facts[key].value))
+   const href=filing?safeLink(filing.url,true):undefined
+   return <article>
+-    <div className="r13-line"><h3>דוחות כספיים</h3><Badge ok={ok}/></div>
++    <div className="r13-line"><h3>דוחות כספיים</h3><Badge ok={ok} source="filings" asOf={f.asOf} reviewedAt={f.reviewedAt}/></div>
+     {filing?<><p><strong><bdi>{filing.form}</bdi></strong> · תקופה עד <bdi>{date(filing.periodEnd)}</bdi></p>
+       <p>הוגש ב־<bdi>{date(filing.filed)}</bdi>{href&&<> · <a href={href} target="_blank" rel="noopener noreferrer">לדוח ב־SEC</a></>}</p>
+     </>:<p>אין דוח מאומת למניה במועד הזה.</p>}
+@@ -93,7 +108,7 @@ function Financials({data:f,ok}:{data:Report['filings'],ok:boolean}){
+       </div>)}</dl></>}
+     {f.method&&<div className="r13-note">
+       <b>{f.method.startsWith('sec_archive')?'ארכיון דיווחי SEC':f.method==='sec_document_review'?'בדיקה ישירה של מסמך SEC':'נתוני SEC'}</b>
+-      <p>נתוני המקור נכונים ל־<bdi dir="ltr">{stamp(f.asOf)}</bdi>.</p>
++      {f.reviewedAt&&<p>נבדק ב־<bdi dir="ltr">{stamp(f.reviewedAt)}</bdi>.</p>}
+     </div>}
+   </article>
+ }
+@@ -119,7 +134,7 @@ function CommunityView({community:c}:{community:Report['community']}){
+ function Social({report:r,ok}:{report:Report,ok:boolean}){
+   const s=r.social,v=ok&&s.qualifyingPlatforms>=2?score(s.score):null
+   return <article>
+-    <div className="r13-line"><h3>סנטימנט ציבורי</h3><Badge ok={ok&&v!==null}/></div>
++    <div className="r13-line"><h3>סנטימנט ציבורי</h3><Badge ok={ok&&v!==null} source="social" asOf={s.asOf??r.asOf}/></div>
+     <p><strong>{v===null?'אין ציון מאומת':<bdi dir="ltr">{v}</bdi>}</strong> · 24 שעות</p>
+     <p>{fmt(s.qualifyingPlatforms)} פלטפורמות עמדו בסף. נדרשות לפחות שתיים, עם חמישה כותבים שונים שהביעו עמדה מפורשת בכל אחת.</p>
+     <Sources feeds={s.sources} social/>
+@@ -127,19 +142,21 @@ function Social({report:r,ok}:{report:Report,ok:boolean}){
+   </article>
+ }
+ function CoverageLine(){
+-  const [data,setData]=useState<Coverage|null>(null)
++  const [data,setData]=useState<Coverage|null|undefined>(undefined)
+   useEffect(()=>{
+     const ctl=new AbortController()
++    let active=true
++    const timer=window.setTimeout(()=>ctl.abort(),20000)
+     fetch('/api/research13',{cache:'no-store',signal:ctl.signal}).then(async r=>{
+-      if(!r.ok)return
++      if(!r.ok)throw Error()
+       const x:Coverage=await r.json()
+-      if(!ctl.signal.aborted&&x?.ready&&[x.checked,x.total,x.ready.news,x.ready.filings,x.ready.social].every(Number.isInteger))setData(x)
+-    }).catch(()=>{})
+-    return ()=>ctl.abort()
++      if(active)setData(validCoverage(x)?x:null)
++    }).catch(()=>{if(active)setData(null)}).finally(()=>clearTimeout(timer))
++    return ()=>{active=false;clearTimeout(timer);ctl.abort()}
+   },[])
+-  if(!data)return null
++  if(!data)return <div className="r13-coverage" role="status">{data===null?'נתוני הכיסוי של הרשימה אינם זמינים.':'טוען את נתוני הכיסוי…'}</div>
+   const {ready,total,checked}=data
+-  return <div className="r13-coverage"><b>כיסוי בכלל הרשימה</b>
++  return <div className="r13-coverage"><b>כיסוי הרשימה בדגימות השמורות</b>
+     <span>נבדקו <bdi dir="ltr">{checked} / {total}</bdi></span>
+     <span>חדשות <b>{ready.news}</b></span><span>דוחות כספיים <b>{ready.filings}</b></span><span>סנטימנט <b>{ready.social}</b></span>
+   </div>
+@@ -158,8 +175,15 @@ export default function Research13({symbol}:{symbol:string}){
+       if(!r.ok)throw Error()
+       const x:Snapshot=await r.json()
+       if(x.symbol!==symbol||!Array.isArray(x.eligible)||x.report===undefined)throw Error()
+-      if(x.report&&((x.report.symbol&&x.report.symbol!==symbol)||!Array.isArray(x.report.news?.items)||
+-          !x.report.filings?.facts||!x.report.social))throw Error()
++      if(x.report){
++        if(x.report.symbol&&x.report.symbol!==symbol)throw Error()
++        for(const section of [x.report.news,x.report.social,x.report.filings]){
++          if(section&&'symbol' in section&&section.symbol!==symbol)throw Error()
++        }
++        for(const feeds of [x.report.news?.sources,x.report.social?.sources]){
++          if(feeds!=null&&(!Array.isArray(feeds)||feeds.some(s=>typeof s?.id!=='string'||typeof s.status!=='string')))throw Error()
++        }
++      }
+       if(current)setSnapshot(x)
+     }).catch(()=>{if(current)setFailed(true)}).finally(()=>clearTimeout(timer))
+     return ()=>{current=false;clearTimeout(timer);ctl.abort()}
+@@ -170,16 +194,16 @@ export default function Research13({symbol}:{symbol:string}){
+   return <section dir="rtl" className="r13" aria-label={'מקורות מחקר עבור '+symbol} aria-busy={!failed&&!selected}>
+     <div className="r13-head">
+       <h2>מקורות מחקר · <bdi>{symbol}</bdi> <small>v23.13</small></h2>
+-      {r&&<span>נכון ל־<bdi dir="ltr">{stamp(r.asOf)}</bdi> · שעון ישראל</span>}
++      {r&&<span>תחילת איסוף <bdi dir="ltr">{stamp(r.asOf)}</bdi> · סיום <bdi dir="ltr">{stamp(r.captured)}</bdi> · שעון ישראל</span>}
+     </div>
+     {r?<div className="r13-grid" key={symbol}>
+-      <Headlines report={r} ok={eligible.includes('news')}/>
+-      <Financials data={r.filings} ok={eligible.includes('fundamentals')}/>
+-      <Social report={r} ok={eligible.includes('social')}/>
++      {Array.isArray(r.news?.items)?<Headlines report={r} ok={eligible.includes('news')}/>:<article><h3>חדשות</h3><p>מדגם החדשות אינו זמין.</p></article>}
++      {r.filings?.facts?<Financials data={r.filings} ok={eligible.includes('fundamentals')}/>:<article><h3>דוחות כספיים</h3><p>נתוני הדוחות אינם זמינים.</p></article>}
++      {r.social&&typeof r.social.qualifyingPlatforms==='number'?<Social report={r} ok={eligible.includes('social')}/>:<article><h3>סנטימנט ציבורי</h3><p>נתוני השיח אינם זמינים.</p></article>}
+     </div>:<div className="r13-state" role="status">
+       {failed?'טעינת נתוני המחקר נכשלה.':selected?'טרם נשמרה בדיקת מקורות למניה זו.':'טוען את נתוני המחקר…'}
+       {(failed||selected)&&<button className="ta-save" type="button" onClick={()=>setAttempt(v=>v+1)}>טעינה מחדש</button>}
+     </div>}
+-    <CoverageLine/>
++    <CoverageLine key={attempt}/>
+   </section>
+ }
+diff --git a/app/StockReview.tsx b/app/StockReview.tsx
+index 14329d7ad5e37138657253911f187af05e521cc4..6eb1d029eca0904aaac1efe3b7ae341b7ca6520c 100644
+--- a/app/StockReview.tsx
++++ b/app/StockReview.tsx
+@@ -1,27 +1,10 @@
+ 'use client'
+ import {useEffect,useState} from 'react'
+ 
+-type Report={id:string,label:string,body:string}
+-type Review={
+-  symbol:string,day:string,gate:'Wait',trading_approved:false,
+-  analysis:{rating?:string,symbol:string,observedAt:string,supported:number,summary:string,counter:string,trigger:string,note:string,
+-    links:{label:string,url:string}[],reports:Report[]}
+-}
++import {groups,latestUrl,resolveReview,reviewUrl,type Review} from './reviewSelection'
+ const local=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'short',hourCycle:'h23'})
+ const short=(s:string)=>s.split('-').reverse().join('.')
+-const groups=[
+-  {label:'מחקר',ids:['market','social','news','fundamentals']},
+-  {label:'דיון והמלצה',ids:['bull','bear','research_manager','trader']},
+-  {label:'הערכת סיכון והכרעה',ids:['aggressive','conservative','neutral','portfolio_manager']}
+-]
+-function checked(value:unknown,s:string):value is Review {
+-  const r=value as Review|null
+-  const a=r?.analysis
+-  return !!r&&r.symbol===s&&r.gate==='Wait'&&r.trading_approved===false&&/^\d{4}-\d\d-\d\d$/.test(r.day)&&
+-    !!a&&a.symbol===s&&Number.isFinite(Date.parse(a.observedAt))&&Array.isArray(a.reports)&&a.reports.length===12&&
+-    groups.flatMap(g=>g.ids).every(id=>a.reports.filter(x=>x.id===id&&typeof x.body==='string').length===1)&&Array.isArray(a.links)
+-}
+-export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?:string}){
++export default function StockReview({symbol,marketDay,archiveDay=null}:{symbol:string,marketDay?:string,archiveDay?:string|null}){
+   const [state,setState]=useState<{kind:'loading'|'empty'|'error'}|{kind:'ready',review:Review}>({kind:'loading'})
+   const [retry,setRetry]=useState(0)
+   const [all,setAll]=useState(false)
+@@ -30,17 +13,24 @@ export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?
+     const ctrl=new AbortController()
+     const timer=window.setTimeout(()=>ctrl.abort(),30000)
+     setState({kind:'loading'})
+-    fetch('/api/morning14?symbol='+encodeURIComponent(symbol),{cache:'no-store',signal:ctrl.signal}).then(async res=>{
++    async function load(){
++      const res=await fetch(reviewUrl(symbol,archiveDay),{cache:'no-store',signal:ctrl.signal})
++      if(res.status===404&&archiveDay!==null){
++        if(active)setState({kind:'empty'})
++        return
++      }
+       if(!res.ok)throw Error()
+-      const data=await res.json() as {symbol?:unknown,review?:unknown}
+-      if(data.symbol!==symbol || (data.review!==null&&!checked(data.review,symbol)))throw Error()
+-      if(active)setState(data.review===null?{kind:'empty'}:{kind:'ready',review:data.review})
+-    }).catch(()=>{if(active)setState({kind:'error'})}).finally(()=>clearTimeout(timer))
++      const review=resolveReview(await res.json(),symbol,archiveDay)
++      if(active)setState(review===null?{kind:'empty'}:{kind:'ready',review})
++    }
++    load().catch(()=>{if(active)setState({kind:'error'})}).finally(()=>clearTimeout(timer))
+     return ()=>{active=false;ctrl.abort();clearTimeout(timer)}
+-  },[symbol,retry])
++  },[symbol,archiveDay,retry])
++  const archiveLink=archiveDay!==null&&<p className="sr-note">דוח מהארכיון · <bdi>{short(archiveDay)}</bdi> · <a href={latestUrl(symbol)}>מעבר לדוח האחרון של <bdi>{symbol}</bdi></a></p>
+   if(state.kind!=='ready')return <section className="sr-card" aria-label={'דוח הסוכנים · '+symbol}>
+     <h4>דוח הסוכנים · <bdi>{symbol}</bdi></h4>
+-    <p role="status">{state.kind==='loading'?'טוען את הדוח…':state.kind==='empty'?'טרם הופק דוח סוכנים למניה זו. עדיין אין החלטת מנהל.':'לא ניתן לטעון את הדוח כרגע.'}</p>
++    {archiveLink}
++    <p role="status">{state.kind==='loading'?'טוען את הדוח…':state.kind==='empty'?(archiveDay!==null?'אין דוח למניה זו בתאריך הנבחר.':'טרם הופק דוח סוכנים למניה זו. עדיין אין החלטת מנהל.'):'לא ניתן לטעון את הדוח כרגע.'}</p>
+     {state.kind==='error'&&<button type="button" className="ta-save" onClick={()=>setRetry(v=>v+1)}>ניסיון נוסף</button>}
+   </section>
+   const r=state.review
+@@ -51,6 +41,7 @@ export default function StockReview({symbol,marketDay}:{symbol:string,marketDay?
+       <h4 id="sr-decision">החלטת מנהל התיק · <bdi>{symbol}</bdi></h4>
+       <strong className="sr-wait">{a.rating?`${a.rating} · סימולציה בלבד · Wait`:"המתנה · Wait"}</strong>
+     </div>
++    {archiveLink}
+     <div className="sr-meta">
+       <span>מחירי סגירת <bdi>{short(r.day)}</bdi></span>
+       <span>תמונת מידע מ־<bdi>{local.format(Date.parse(a.observedAt))}</bdi> שעון ישראל</span>
+diff --git a/app/Study.tsx b/app/Study.tsx
+index 03c2e96fd5e337d0ed64e0807a0270f9a583ecf5..26e1f60d563790e55fe076167a9711664e7fc600 100644
+--- a/app/Study.tsx
++++ b/app/Study.tsx
+@@ -1,5 +1,6 @@
+ 'use client'
+ 
++import {chartWindow,ma,colors} from './chartWindow'
+ import Performance20 from './Performance20'
+ import Morning14 from './Morning14'
+ import StockReview from './StockReview'
+@@ -20,8 +21,6 @@ type StudyData={
+ const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:2,minimumFractionDigits:2})
+ function day(d?:string|null){return d?d.split('-').reverse().join('.'):'—'}
+ const n=(v?:number|null)=>typeof v==='number'&&Number.isFinite(v)?fmt.format(v):'—'
+-const ma=[20,50,100,200]
+-const colors=['#ffffff','#45d477','#ffa63e','#ff5252']
+ const roles:Record<string,string>={
+   fundamentals:'דוחות כספיים',market:'ניתוח טכני',news:'חדשות',social:'סנטימנט',bull:'תרחיש חיובי',bear:'תרחיש שלילי',
+   research_manager:'מנהל המחקר',trader:'סוחר',aggressive:'סיכון גבוה',conservative:'סיכון נמוך',neutral:'סיכון מאוזן',portfolio_manager:'מנהל התיק',
+@@ -40,47 +39,73 @@ function Chart({bars,symbol}:{bars:Omit<Bar,"volume">[],symbol:string}){
+  const [hidden,setHidden]=useState<number[]>([])
+  const [span,setSpan]=useState(500)
+  const [cursor,setCursor]=useState<number|null>(null)
+- const prefix=[0]
+- for(const b of bars)prefix.push(prefix[prefix.length-1]+b.close)
+- const start=Math.max(0,bars.length-span)
+- const visible=bars.slice(start)
++ const [candles,setCandles]=useState(false)
++ const {visible,series,canCandle}=chartWindow(bars,span)
++ const showCandles=candles&&canCandle
+  const length=visible.length
+  const selected=Math.min(Math.max(cursor??length-1,0),length-1)
+  const row=visible[selected]
+  if(!row)return <div className="st-dark">טרם התקבלו נרות עבור <bdi>{symbol}</bdi></div>
+- const series=[1,...ma].map(p=>visible.map((b,i)=>{
+-    const end=i+start+1
+-    return p===1?b.close:end<p?null:(prefix[end]-prefix[end-p])/p
+- }))
+  const all=series.flatMap((v,k)=>hidden.includes(k)?[]:v.filter((a):a is number=>a!==null))
+- const max=Math.max(...all),min=Math.min(...all),range=max-min||1
+- const x=(i:number)=>1000*i/Math.max(1,length-1)
++ if(showCandles)for(const b of visible)all.push(b.low,b.high)
++ const top=Math.max(...all),bottom=Math.min(...all)
++ const pad=top===bottom?Math.max(.01,Math.abs(top)*.01):0
++ const min=bottom-pad,max=top+pad,range=max-min
++ const x=(i:number)=>length===1?500:showCandles?1000*(i+.5)/length:1000*i/(length-1)
+  const y=(v:number)=>10+181*(max-v)/range
+  return <div className="st-dark">
+    <div className="st-line">
+     <div className="st-inline"><bdi className="st-price">{symbol}　${n(row.close)}</bdi><bdi>{day(row.day)}</bdi></div>
+-    <div className="st-inline">{[60,200,500].map(v=><button key={v} aria-pressed={v===span} onClick={()=>{setSpan(v);setCursor(null)}}>{v} ימים</button>)}</div>
++    <span aria-live="polite">{length} ימי מסחר</span>
+    </div>
++   <div className="st-chart-controls">
++    <div className="st-inline" role="group" aria-label="טווח בימי מסחר">{[20,60,200,500].map(v=>
++      <button type="button" key={v} aria-label={'עד '+v+' ימי מסחר'} aria-pressed={v===span}
++        onClick={()=>{setSpan(v);setCursor(null)}}>{v}</button>)}</div>
++    <div className="st-inline" role="group" aria-label="סוג גרף">
++      <button type="button" aria-pressed={!showCandles} onClick={()=>setCandles(false)}>קו סגירה</button>
++      <button type="button" disabled={!canCandle} aria-pressed={showCandles} onClick={()=>setCandles(true)}>נרות</button>
++    </div>
++   </div>
++   {!canCandle&&<div role="status">חסרים נתוני נרות תקינים בטווח זה. מוצג קו סגירה.</div>}
++   {showCandles&&<div className="st-chart-detail">
++     <span>פתיחה <bdi>{n(row.open)}</bdi></span><span>גבוה <bdi>{n(row.high)}</bdi></span>
++     <span>נמוך <bdi>{n(row.low)}</bdi></span><span>סגירה <bdi>{n(row.close)}</bdi></span>
++   </div>}
+    <div className="st-plot" dir="ltr">
+-    <svg viewBox="0 0 1000 201" preserveAspectRatio="none" aria-label="מחירי סגירה וממוצעים נעים בדולרים" role="img">
++    <svg viewBox="0 0 1000 201" preserveAspectRatio="none" aria-label={symbol+' · '+(showCandles?'נרות':'מחירי סגירה')+' וממוצעים נעים בדולרים'} role="img">
+      {[10,55,100.5,146,191].map(v=><path key={v} d={'M0 '+v+'h1000'} vectorEffect="non-scaling-stroke" stroke="#2f4760"/>)}
+-     {series.map((s,k)=>hidden.includes(k)?null:<polyline key={k} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={k?1.55:2} stroke={k?colors[k-1]:'#70dbfb'} points={s.map((v,i)=>v===null?'':x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}/>)}
++     {showCandles&&visible.map((b,i)=>{
++       const color=b.close>=b.open?'#61dfb4':'#ff8395'
++       const w=Math.min(36,710/length)
++       return <g key={b.day}>
++         <path d={'M'+x(i)+' '+y(b.high)+'V'+y(b.low)} stroke={color} vectorEffect="non-scaling-stroke"/>
++         <rect fill={color} x={x(i)-w/2} width={w} y={y(Math.max(b.open,b.close))} height={Math.max(1,Math.abs(y(b.open)-y(b.close)))}/>
++       </g>
++     })}
++     {series.map((s,k)=>hidden.includes(k)||(showCandles&&k===0)?null:<polyline key={k} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={k?1.55:2} stroke={k?colors[k-1]:'#70dbfb'} points={s.map((v,i)=>v===null?'':x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}/>)}
+      <path d={'M'+x(selected)+' 0v201'} stroke="#a7c9e4" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>
++     <path d={'M'+x(selected)+' '+y(row.close)+'h.01'} stroke="#70dbfb" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+     </svg>
+     <div className="st-scale"><span>{n(max)}</span><span>{n((min+max)/2)}</span><span>{n(min)}</span></div>
+-    <input type="range" aria-label="בחירת יום מסחר" min="0" max={length-1} value={selected} aria-valuetext={day(row.day)+' $'+n(row.close)} onChange={e=>setCursor(+e.target.value)} onPointerMove={e=>{
++    <input type="range" aria-label="בחירת יום מסחר" min="0" max={length-1} value={selected} aria-valuetext={day(row.day)+' סגירה $'+n(row.close)+(showCandles?' פתיחה '+n(row.open)+' גבוה '+n(row.high)+' נמוך '+n(row.low):'')} onChange={e=>setCursor(+e.target.value)} onPointerMove={e=>{
+       if(e.pointerType==='mouse'){const box=e.currentTarget.getBoundingClientRect();setCursor(Math.round((e.clientX-box.left)/box.width*(length-1)))}
+     }} onPointerLeave={e=>{if(e.pointerType==='mouse')setCursor(null)}}/>
+    </div>
+    <div className="st-line st-dates" dir="ltr"><span>{day(visible[0].day)}</span><span>{day(visible[length-1].day)}</span></div>
+-   <div className="st-key" dir="ltr"><b style={{color:'#70dbfb'}}>סגירה</b>{ma.map((period,i)=>
+-     <button key={period} aria-pressed={!hidden.includes(i+1)} onClick={()=>setHidden(hidden.includes(i+1)?hidden.filter(v=>v!==i+1):[...hidden,i+1])}>
+-      <i style={{background:colors[i]}}/>MA{period} <b>{n(series[i+1][selected])}</b>
++   <div className="st-key" dir="rtl" role="group" aria-label="הצגה והסתרה של ממוצעים נעים"><b style={{color:'#70dbfb'}}>{showCandles?'סגירת הנר':'סגירה'}</b>{ma.map((period,i)=>
++     <button type="button" key={period} dir="ltr" disabled={bars.length<period}
++       aria-label={'ממוצע נע '+period+' ימי מסחר, '+(series[i+1][selected]===null?'אין די נתונים':n(series[i+1][selected])+' דולר')}
++       aria-pressed={bars.length>=period&&!hidden.includes(i+1)} onClick={()=>setHidden(hidden.includes(i+1)?hidden.filter(v=>v!==i+1):[...hidden,i+1])}>
++      <i aria-hidden="true" style={{background:colors[i]}}/>MA{period} <b>{n(series[i+1][selected])}</b>
+      </button>)}</div>
++   {ma.some((_,i)=>series[i+1][selected]===null)&&<small>הסימן — מציין שאין די נתונים לחישוב הממוצע ביום שנבחר.</small>}
+  </div>
+ }
+ 
+ export default function Study(){
++ // undefined until hydration so a deep link never starts a latest-report request.
++ const [archiveDay,setArchiveDay]=useState<string|null>()
+  const [symbol,setSymbol]=useState('NVDA')
+  const [data,setData]=useState<StudyData|null>(null)
+  const [tick,setTick]=useState(0)
+@@ -99,7 +124,9 @@ export default function Study(){
+    }
+  }
+  useEffect(()=>{
+-   const s=new URLSearchParams(window.location.search).get('symbol')
++   const query=new URLSearchParams(window.location.search)
++   setArchiveDay(query.get('brief'))
++   const s=query.get('symbol')
+    if(s&&SYMBOLS.includes(s))pick(s)
+  },[])
+ 
+@@ -144,7 +171,7 @@ export default function Study(){
+        </div>
+        {ready&&last&&<button className="ta-save" onClick={()=>save(symbol,data.bars)}>שמירת CSV</button>}
+      </div>
+-     <StockReview key={symbol+':'+tick} symbol={symbol} marketDay={ready?last?.day:undefined}/>
++     {archiveDay!==undefined&&<StockReview key={symbol+':'+tick} symbol={symbol} archiveDay={archiveDay} marketDay={ready?last?.day:undefined}/>}
+      <Performance20 key={tick} symbol={symbol}/>
+      {!ready?<p role="status">{state==='loading'?'טוען סדרת מחירים…':state==='ready'&&data?.quality?.issues.length?
+        <>המחקר מושהה עד לבדיקת נתוני הסגירה. <a href={`https://www.nasdaq.com/market-activity/stocks/${symbol.toLowerCase()}/historical`} target="_blank" rel="noopener noreferrer">השוואה ידנית ב־Nasdaq</a> ·  {data.quality.issues.map(i=><span key={i.day+i.reason}><bdi>{i.day}</bdi> · {i.reason==='check_corporate_action'?'נדרשת בדיקת אירוע חברה':'נר חסר או לא תקין'} </span>)}</>
+@@ -171,3 +198,21 @@ export default function Study(){
+  </section>
+  </>
+ }
++
++// Isolated v24 screen. Mount this with a server-authorized, single-session projection.
++// No legacy hooks run here and no raw portfolio, checkpoint, or price id is accepted.
++import DailyReview,{type DailyData} from './DailyReview'
++export function HistoricalStudy({daily,symbol,series,expectedDay}:{
++ daily:DailyData, symbol:string, series:{symbol:string,bars:Bar[]}, expectedDay:string
++}){
++ const bars=series.bars
++ const report=daily?.reports?.find(r=>r.symbol===symbol)
++ const last=bars?.at(-1)
++ if(!last||series.symbol!==symbol||last.day!==expectedDay||daily?.day!==expectedDay||daily?.reports?.length!==1||
++   !report||report.day!==expectedDay||!bars.every((b,i)=>Number.isFinite(b.close)&&b.close>0&&
++     (!i||bars[i-1].day<b.day)))return <p role="status">אין דוח תואם ליום הגרף.</p>
++ return <section className="st" dir="rtl">
++   <Chart key={symbol+expectedDay} bars={bars} symbol={symbol}/>
++   <DailyReview daily={daily} symbol={symbol} marketDay={expectedDay}/>
++ </section>
++}
+diff --git a/app/benchmarkCoverage.ts b/app/benchmarkCoverage.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..298725c9c04fcf6c731c773be9756c68fefc6f06
+--- /dev/null
++++ b/app/benchmarkCoverage.ts
+@@ -0,0 +1,19 @@
++function isCount(value:unknown):value is number {
++  return typeof value==='number' && Number.isSafeInteger(value) && value>=0
++}
++
++// Never extrapolate to observations lacking matching benchmark dates.
++export function benchmarkCoverage(total:unknown,matched:unknown,spread:unknown) {
++  if(!isCount(total)||!isCount(matched)||matched>total)
++    return {state:'invalid',ratio:'—',value:null}
++  const ratio=matched+'/'+total
++  if(!matched||typeof spread!=='number'||!Number.isFinite(spread))
++    return {state:'missing',ratio,value:null}
++  return {state:matched===total?'full':'partial',ratio,value:spread}
++}
++
++export function sampleSummary(count:unknown,pending:unknown) {
++  if(!isCount(count))return 'מספר התצפיות שהושלמו חסר.'
++  const completed=count?'תצפיות שהושלמו · '+count:'טרם הושלמו תצפיות בטווח הזה'
++  return completed+(isCount(pending)?' · בהמתנה '+pending:' · מספר התצפיות בהמתנה חסר')
++}
+diff --git a/app/chartWindow.ts b/app/chartWindow.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe28f72132a6ed7f52680b78c36b6e9f457b4872
+--- /dev/null
++++ b/app/chartWindow.ts
+@@ -0,0 +1,19 @@
++type Candle = {day:string, open:number, high:number, low:number, close:number}
++export const ma = [20,50,100,200]
++export const colors = ['#ffffff','#45d477','#ffa63e','#ff5252']
++
++export function chartWindow(bars:Candle[], span:number){
++  // A shorter viewport must not reset the averages at its left edge.
++  const prefix=[0]
++  for(const b of bars)prefix.push(prefix[prefix.length-1]+b.close)
++  const start=Math.max(0,bars.length-span)
++  const visible=bars.slice(start)
++  const series=[1,...ma].map(period=>visible.map((b,i)=>{
++    const end=start+i+1
++    return period===1?b.close:end<period?null:(prefix[end]-prefix[end-period])/period
++  }))
++  const canCandle=visible.length>0 && visible.every(b=>
++    [b.open,b.high,b.low,b.close].every(Number.isFinite) &&
++    b.low<=Math.min(b.open,b.close) && b.high>=Math.max(b.open,b.close))
++  return {visible,series,canCandle}
++}
+diff --git a/app/performance20.css b/app/performance20.css
+index ee4f8554c598b6be4c6a5aa1b00fb2820195a7c4..3d6fe5193f9458a31a00501b7eb375d939ee405c 100644
+--- a/app/performance20.css
++++ b/app/performance20.css
+@@ -11,3 +11,11 @@
+ .p20-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:0 24px}
+ .p20-line{justify-content:space-between;padding:6px 0;font-size:.91rem}
+ .p20-line bdi{font-variant-numeric:tabular-nums;font-weight:600}
++.p20{overflow-wrap:anywhere;min-width:0}
++.p20 .p20-sample{font-weight:600;color:var(--ink);margin-block:6px}
++.p20-coverage{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;border-top:1px solid var(--line);padding:8px 0;font-size:.91rem}
++.p20-coverage strong,.p20-coverage bdi{font-variant-numeric:tabular-nums}
++.p20-coverage[data-state="full"] strong{color:#145f55}
++.p20-coverage:not([data-state="full"]) strong{color:#884100}
++.p20 summary:focus-visible,.p20 button:focus-visible{outline:2px solid #145f55;outline-offset:2px}
++.p20-tabs button{min-height:44px}
+diff --git a/app/researchFreshness.ts b/app/researchFreshness.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e24a8763367a264554598f6bf95e1726ce61b1f5
+--- /dev/null
++++ b/app/researchFreshness.ts
+@@ -0,0 +1,26 @@
++// Mirrors the age windows in lib/research13/store.mjs::evidenceFor (v23.20).
++// This display can warn about old data but cannot grant server eligibility.
++export function freshness(asOf:unknown,now:number,source:'news'|'social'|'filings',reviewedAt?:unknown){
++  const hours=source==='filings'?(reviewedAt?168:24):6
++  const at=timestamp(asOf)
++  if(source==="filings"&&reviewedAt&&!(timestamp(reviewedAt)<=now))return {hours,state:"unknown"} as const
++  if(!Number.isFinite(at)||at>now)return {hours,state:'unknown'} as const
++  return {hours,state:now-at>hours*3600000?'expired':'within'} as const
++}
++
++export function timestamp(s:unknown){
++  if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(s))return NaN
++  const day=s.slice(0,10)
++  const midnight=Date.parse(day)
++  return Number.isFinite(midnight)&&new Date(midnight).toISOString().startsWith(day)?Date.parse(s):NaN
++}
++
++export function channelSummary(feeds:unknown){
++  if(!Array.isArray(feeds)||!feeds.length)return null
++  return {ok:feeds.filter(feed=>feed?.status==='ok').length,total:feeds.length}
++}
++
++export function validCoverage(x:{checked:number,total:number,ready:{news:number,filings:number,social:number}}){
++  return !!x?.ready&&Number.isInteger(x.total)&&Number.isInteger(x.checked)&&x.total>=x.checked&&x.checked>=0&&
++    [x.ready.news,x.ready.filings,x.ready.social].every(n=>Number.isInteger(n)&&n>=0&&n<=x.checked)
++}
+diff --git a/app/reviewSelection.ts b/app/reviewSelection.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c37d48274e4c8674fa4078c55fd122ce10c1f2ef
+--- /dev/null
++++ b/app/reviewSelection.ts
+@@ -0,0 +1,44 @@
++type Report={id:string,label:string,body:string}
++export type Review={
++  symbol:string,day:string,gate:'Wait',trading_approved:false,
++  analysis:{rating?:string,symbol:string,observedAt:string,supported:number,summary:string,counter:string,trigger:string,note:string,
++    links:{label:string,url:string}[],reports:Report[]}
++}
++export const groups=[
++  {label:'מחקר',ids:['market','social','news','fundamentals']},
++  {label:'דיון והמלצה',ids:['bull','bear','research_manager','trader']},
++  {label:'הערכת סיכון והכרעה',ids:['aggressive','conservative','neutral','portfolio_manager']}
++]
++function checked(value:unknown,s:string):value is Review {
++  const r=value as Review|null
++  const a=r?.analysis
++  return !!r&&r.symbol===s&&r.gate==='Wait'&&r.trading_approved===false&&/^\d{4}-\d\d-\d\d$/.test(r.day)&&
++    !!a&&a.symbol===s&&Date.parse(a.observedAt)<=Date.now()&&Array.isArray(a.reports)&&a.reports.length===12&&
++    groups.flatMap(g=>g.ids).every((id,i)=>a.reports[i]?.id===id&&typeof a.reports[i].body==='string')&&Array.isArray(a.links)
++}
++
++export function reviewUrl(symbol:string,day:string|null){
++  if(day!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('invalid_day')
++  return '/api/morning14?'+(day===null?'symbol='+encodeURIComponent(symbol):'day='+day)
++}
++
++export function latestUrl(symbol:string){
++  return '/?symbol='+encodeURIComponent(symbol)+'#ta-chart'
++}
++
++// A day returns a brief, a symbol returns a review. Never fall back across days.
++export function resolveReview(value:unknown,symbol:string,day:string|null):Review|null {
++  const data=value as Partial<Review>&{review?:unknown,archived?:boolean,selected?:string|null}
++  if(day===null){
++    if(data?.symbol!==symbol)throw Error('wrong_symbol')
++    if(data.review===null)return null
++    if(!checked(data.review,symbol))throw Error('invalid_review')
++    return data.review
++  }
++  if(!data?.archived||data.day!==day||data.gate!=='Wait'||data.trading_approved!==false)
++    throw Error('invalid_archive')
++  if(data.selected!==symbol||!data.analysis)return null
++  const review={symbol,day,gate:data.gate,trading_approved:data.trading_approved,analysis:data.analysis}
++  if(!checked(review,symbol))throw Error('invalid_archived_review')
++  return review
++}
+diff --git a/app/study.css b/app/study.css
+index f52446a638a530c18c49173d972d2495ccb78755..14eefc5396ccb6cb0bb066a548c47d4493527548 100644
+--- a/app/study.css
++++ b/app/study.css
+@@ -85,3 +85,23 @@
+ .archive-panel>summary{cursor:pointer;color:var(--muted);font-size:1rem;font-weight:600}
+ .st-review details {padding:.7rem 1rem;border-inline-start:2px solid #36475d;margin-block:.5rem}
+ .st-review p {line-height:1.8;white-space:pre-line;overflow-wrap:anywhere;max-width:76ch}
++
++/* Keep the price axis chronological and the controls in reading order. */
++.st .st-dark .st-chart-controls{display:flex;gap:8px 18px;flex-wrap:wrap;margin-block:10px}
++.st .st-dark .st-chart-controls button,.st .st-dark .st-key button{min-height:44px}
++.st .st-dark .st-chart-controls button{border:1px solid #48617b;font-variant-numeric:tabular-nums}
++.st .st-dark .st-chart-controls button[aria-pressed=true]{border-color:#82f0db;background:#1c4a50;color:#a5fff1;font-weight:bold}
++.st .st-dark button:focus-visible{outline:2px solid #82f0db;outline-offset:2px}
++.st .st-dark .st-key button{min-width:0;flex-wrap:wrap;line-height:1.25}
++.st .st-dark .st-key button b{font-variant-numeric:tabular-nums}
++.st .st-chart-detail{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.875rem}
++.st .st-dark .st-plot input{margin:0}
++.st .st-dark .st-plot svg{overflow:hidden}
++@media(max-width:640px){
++ .st .st-dark .st-chart-controls .st-inline{width:100%;display:flex;flex-wrap:wrap;gap:6px}
++ .st .st-dark .st-chart-controls button{flex:1;min-width:44px;padding:0 4px}
++ .st .st-dark .st-key button{display:grid;grid-template-columns:auto auto;gap:2px 6px;padding-block:5px}
++ .st .st-dark .st-key button b{grid-column:1/-1}
++ .st .st-dark .st-plot{margin-left:70px}
++ .st .st-dark .st-scale{left:-70px;font-size:.8rem}
++}
+diff --git a/tests/benchmarkCoverage.test.mjs b/tests/benchmarkCoverage.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a57b8f48315e1ef2081ce5793344aaa1156a4bf
+--- /dev/null
++++ b/tests/benchmarkCoverage.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {benchmarkCoverage as coverage,sampleSummary} from '../app/benchmarkCoverage.ts'
++
++test('full coverage keeps a real zero spread',()=>{
++  assert.deepEqual(coverage(4,4,0),{state:'full',ratio:'4/4',value:0})
++})
++test('partial comparison retains signed spread on the matched subset',()=>{
++  assert.deepEqual(coverage(8,2,-1.27),{state:'partial',ratio:'2/8',value:-1.27})
++})
++test('missing or non-finite spreads never become zero',()=>{
++  for(const value of [null,undefined,Infinity,NaN,'3']){
++    assert.deepEqual(coverage(8,2,value),{state:'missing',ratio:'2/8',value:null})
++  }
++})
++test('no pairs cannot support a spread',()=>{
++  for(const total of [0,12])assert.deepEqual(coverage(total,0,3),{state:'missing',ratio:'0/'+total,value:null})
++})
++test('invalid counts suppress comparisons',()=>{
++  for(const args of [[4,5],[4,-1],[null,1],[2,1.5],[2,undefined],[NaN,1]])
++    assert.deepEqual(coverage(...args,3),{state:'invalid',ratio:'—',value:null})
++})
++test('pending observations stay separate from completed samples',()=>{
++  assert.match(sampleSummary(0,7),/טרם הושלמו.*בהמתנה 7/)
++  assert.match(sampleSummary(4,2),/הושלמו · 4.*בהמתנה 2/)
++  assert.match(sampleSummary(4,undefined),/בהמתנה חסר/)
++  assert.match(sampleSummary(undefined,0),/שהושלמו חסר/)
++})
+diff --git a/tests/chartWindow.test.mjs b/tests/chartWindow.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b25f7d3b95cef5362bc4e6185a81e28008149f0
+--- /dev/null
++++ b/tests/chartWindow.test.mjs
+@@ -0,0 +1,40 @@
++import {test} from 'node:test'
++import assert from 'node:assert/strict'
++import {chartWindow,ma,colors} from '../app/chartWindow.ts'
++
++const bars=Array.from({length:500},(_,i)=>({
++ day:new Date(Date.UTC(2024,0,i+1)).toISOString().slice(0,10),
++ open:i+1,close:i+2,high:i+3,low:i+.5
++}))
++
++test('MA periods and colors stay paired',()=>{
++ assert.deepEqual(ma,[20,50,100,200])
++ assert.deepEqual(colors,['#ffffff','#45d477','#ffa63e','#ff5252'])
++})
++for(const span of [20,60,200,500])test('last '+span+' sessions use all preceding prices, never future ones',()=>{
++ const {visible,series,canCandle}=chartWindow(bars,span)
++ assert.equal(canCandle,true)
++ assert.deepEqual(visible,bars.slice(-span))
++ for(const [k,p] of [1,...ma].entries())for(let i=0;i<span;i++){
++   const end=bars.length-span+i+1
++   assert.equal(series[k][i],end<p?null:bars.slice(end-p,end).reduce((s,b)=>s+b.close,0)/p)
++ }
++})
++test('short and flat histories are not padded',()=>{
++ assert.equal(chartWindow([],500).canCandle,false)
++ const flat=Array.from({length:20},()=>({open:5,high:5,low:5,close:5}))
++ const {visible,series,canCandle}=chartWindow(flat,500)
++ assert.equal(visible.length,20)
++ assert.equal(canCandle,true)
++ assert.equal(series[1][18],null)
++ assert.equal(series[1][19],5)
++ assert.equal(series[4][19],null)
++})
++test('invalid OHLC disables candles only for affected windows, close prices remain intact',()=>{
++ for(const patch of [{high:0},{open:NaN},{low:12},{low:undefined},{high:Infinity}]){
++   const input=[{...bars[0],...patch},...bars.slice(1)]
++   assert.equal(chartWindow(input,500).canCandle,false)
++   assert.equal(chartWindow(input,20).canCandle,true)
++   assert.equal(chartWindow(input,500).series[0][0],2)
++ }
++})
+diff --git a/tests/researchFreshness.test.mjs b/tests/researchFreshness.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..611ca837f9a2d0e63713109bfa2b08115dfa7d8c
+--- /dev/null
++++ b/tests/researchFreshness.test.mjs
+@@ -0,0 +1,40 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {freshness,channelSummary,validCoverage} from '../app/researchFreshness.ts'
++
++const start='2026-12-23T10:00:00.000Z'
++const after=hours=>Date.parse(start)+hours*3600000
++test('news and social expire strictly after six hours',()=>{
++  for(const source of ['news','social']){
++    assert.equal(freshness(start,after(6),source).state,'within')
++    assert.equal(freshness(start,after(6)+1,source).state,'expired')
++  }
++})
++test('filing windows are measured from asOf even for reviewed documents',()=>{
++  assert.equal(freshness(start,after(24),'filings').state,'within')
++  assert.equal(freshness(start,after(25),'filings').state,'expired')
++  const review='2026-12-24T10:00:00Z'
++  assert.equal(freshness(start,after(168),'filings',review).state,'within')
++  assert.equal(freshness(start,after(168)+1,'filings',review).state,'expired')
++})
++test('missing, ambiguous, future and impossible timestamps stay unknown',()=>{
++  for(const value of [null,undefined,0,'bad','2026-02-31T10:00:00Z','2026-12-23T10:00:00','2026-12-24T10:00:00Z']){
++    assert.equal(freshness(value,after(0),'news').state,'unknown')
++  }
++  assert.equal(freshness('2026-12-23T12:00:00+02:00',after(0),'news').state,'within')
++})
++test('zero results still represent a successful feed, missing feeds are unreported',()=>{
++  assert.deepEqual(channelSummary([{status:'ok',count:0},{status:'http_429'},{status:'partial'}]),{ok:1,total:3})
++  for(const missing of [[],undefined,null])assert.equal(channelSummary(missing),null)
++})
++test('coverage rejects inconsistent totals and preserves real zeroes',()=>{
++  const sample={total:50,checked:1,ready:{news:1,filings:0,social:0}}
++  assert.ok(validCoverage(sample))
++  for(const patch of [{total:0},{checked:0},{checked:1.5},{ready:{news:-1,filings:0,social:0}}]){
++    assert.equal(validCoverage({...sample,...patch}),false)
++  }
++})
++test('an invalid or future review cannot extend the window',()=>{
++  for(const review of ['invalid','2026-12-26T10:00:00Z'])
++    assert.equal(freshness(start,after(48),'filings',review).state,'unknown')
++})
+diff --git a/tests/reviewSelection.test.mjs b/tests/reviewSelection.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..03684525b2de802466acc2594fcf55795233f2e3
+--- /dev/null
++++ b/tests/reviewSelection.test.mjs
+@@ -0,0 +1,36 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {groups,latestUrl,resolveReview,reviewUrl} from '../app/reviewSelection.ts'
++
++const symbol='NVDA', day='2024-12-23'
++const reports=groups.flatMap(g=>g.ids).map(id=>({id,label:id,body:'example'}))
++const analysis={symbol,observedAt:'2024-12-23T21:00:00Z',reports,links:[]}
++const archive={archived:true,selected:symbol,day,analysis,gate:'Wait',trading_approved:false}
++const latest={symbol,review:{symbol,day:'2024-12-24',analysis:{...analysis,observedAt:'2024-12-24T21:00:00Z'},gate:'Wait',trading_approved:false}}
++
++test('archive and latest use mutually exclusive query parameters',()=>{
++  assert.equal(reviewUrl(symbol,day),'/api/morning14?day='+day)
++  assert.equal(reviewUrl(symbol,null),'/api/morning14?symbol=NVDA')
++  assert.throws(()=>reviewUrl(symbol,''))
++  assert.throws(()=>reviewUrl(symbol,'2024-12-23&symbol=AAPL'))
++  assert.equal(latestUrl(symbol),'/?symbol=NVDA#ta-chart')
++})
++test('same stock on two days stays bound to the chosen date',()=>{
++  assert.equal(resolveReview(archive,symbol,day).day,day)
++  assert.equal(resolveReview(latest,symbol,null).day,'2024-12-24')
++  assert.throws(()=>resolveReview(latest,symbol,day))
++  assert.throws(()=>resolveReview(archive,symbol,'2024-12-24'))
++})
++test('no analysis or a different selected stock means no matching report',()=>{
++  assert.equal(resolveReview({...archive,analysis:null},symbol,day),null)
++  assert.equal(resolveReview(archive,'AAPL',day),null)
++  assert.equal(resolveReview({symbol,review:null},symbol,null),null)
++})
++test('mismatched, incomplete or unsafe results cannot become a ready review',()=>{
++  for(const change of [{archived:false},{gate:'Buy'},{trading_approved:true},
++    {analysis:{...analysis,symbol:'AAPL'}},{analysis:{...analysis,reports:reports.slice(1)}},
++    {analysis:{...analysis,reports:[...reports].reverse()}},{analysis:{...analysis,observedAt:'2999-01-01'}}]){
++    assert.throws(()=>resolveReview({...archive,...change},symbol,day))
++  }
++  assert.throws(()=>resolveReview(latest,'AAPL',null))
++})

@@ -1,0 +1,7 @@
+# Existing Dev only · private archive bridge
+
+Dev v25 uses the existing Site's owner-only access list, authenticated Site headers, an additional owner email check and an immutable Site-scoped user ID. Do not share the Site or reuse its binding in another environment. The Dev portfolio_draft schema is a minimal encrypted import and is not the live portfolio editor schema.
+
+The operator supplies the verified read-only draft and edits projections to prepare.mjs via stdin and the private continuity HTML and a fresh private output path as arguments. Capture stdout only in secret memory. Never log it. The encrypted import uses a derived key separate from report encryption. Store the root key as S5_KEY in Site secrets, alongside S5_OWNER_EMAIL and S5_MODE. Never commit input, ciphertext, keys or owner data here. check.mjs takes the encrypted file path and the key via private stdin, and checks the three-session replay, unauthorized users, duplicates, restricted projection and rollback.
+
+The Dev server copy places review.mjs next to private/d1.mjs and private/identity.mjs with relative imports adjusted. The dynamic /review page uses the signed-in user. Only the authorized first visit initializes the two tables. Identical requests reuse the archive. A changed owner or changed encrypted input fails closed. This is a frozen historical import, with no ongoing production dependency. Disable display with S5_MODE=off and redeploy Dev. Keep keys for recovery. No scheduled job, billing, trading or production site changes.

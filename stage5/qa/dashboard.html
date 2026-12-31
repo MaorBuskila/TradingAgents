@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>Study · Dev QA</title>
+<style>body{font:16px system-ui;color:#123040}iframe{border:0;display:block}button{padding:10px}</style>
+<h1>Study · Dev QA</h1><output>Running</output><nav></nav>
+<script type="module">
+const names=/*DATES*/[]
+const status=document.querySelector('output')
+function assert(ok,label){if(!ok)throw Error(label)}
+function openStudy(name,width){
+ const frame=document.createElement('iframe')
+ frame.width=width
+ frame.height=800
+ frame.src=name
+ const ready=new Promise(resolve=>frame.onload=()=>resolve(frame))
+ document.body.append(frame)
+ return ready
+}
+const tick=()=>new Promise(r=>setTimeout(r,28))
+async function expect(fn,label){
+ for(let i=0;i<60;i++){if(fn())return;await tick()}
+ throw Error(label)
+}
+let count=0
+async function test(name,width){
+ const f=await openStudy(name,width), doc=f.contentDocument
+ const one=s=>doc.querySelector(s),many=s=>[...doc.querySelectorAll(s)]
+ await expect(()=>many('nav button').length===5,'missing navigation')
+ for(const btn of many('nav button')){
+   btn.click()
+   await expect(()=>one('h3')?.textContent.includes(btn.textContent)&&one('h3').textContent.includes(name.slice(0,10)),'mixed day or report')
+   const controls=many('.st-chart-controls button')
+   assert(controls.length===6,'controls')
+   controls[0].click()
+   await expect(()=>controls[0].ariaPressed==='true','range')
+   controls[5].click()
+   await expect(()=>many('svg rect').length===20,'candles')
+   controls[4].click()
+   await expect(()=>many('svg polyline').length===5,'line')
+   const ma=many('.st-key button')
+   assert(ma.length===4,'legend')
+   ma[3].click()
+   await expect(()=>many('svg polyline').length===4,'MA off')
+   ma[3].click()
+   await expect(()=>many('svg polyline').length===5,'MA on')
+   controls[3].click()
+   await expect(()=>one('svg polyline').points.length===300,'full history')
+   one('summary').click()
+   assert(one('details[open] a[href^="https://www.sec.gov/Archives/"]'),'missing SEC')
+   assert(doc.documentElement.scrollWidth<=width,'overflow '+width+' to '+doc.documentElement.scrollWidth)
+   status.textContent=++count+' studies passed'
+ }
+ f.remove()
+}
+try{
+ for(const name of names)for(const w of [360,390,1280])await test(name,w)
+ status.textContent+=' · PASS'
+ for(const w of [360,390,1280]){
+  const b=document.createElement('button')
+  b.textContent=String(w)
+  b.onclick=()=>{document.querySelector('iframe')?.remove();openStudy(names.at(-1),w)}
+  document.querySelector('nav').append(b)
+ }
+ document.querySelector('button').click()
+}catch(e){status.textContent+=' · FAIL '+e.message}
+</script>
